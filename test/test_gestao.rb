@@ -272,6 +272,48 @@ class GestaoTest < Minitest::Test
     end
   end
 
+  def test_persistence_preserves_waitlist_after_item_is_returned
+    @gestao.emprestar("livro", "ana")
+    @gestao.reservar("livro", "bia")
+    @gestao.reservar("livro", "caio")
+    @gestao.devolver("livro")
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      @gestao.salvar(path)
+      original = File.binread(path)
+      restored = EmprestaComunidade::Gestao.carregar(path, hoje: -> { DIA })
+      assert_equal original, File.binread(path)
+      assert_equal @gestao.snapshot, restored.snapshot
+      assert_equal %w[bia caio], restored.lista_espera("livro")
+      assert_raises(ArgumentError) { restored.emprestar("livro", "caio") }
+      restored.emprestar("livro", "bia")
+      assert_equal ["caio"], restored.lista_espera("livro")
+    end
+  end
+
+  def test_persistence_rejects_invalid_waitlists_without_touching_backup
+    @gestao.emprestar("livro", "ana")
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      invalid_waitlists = [
+        {"nao-cadastrado" => ["bia"]},
+        {"livro" => ["nao-cadastrado"]},
+        {"livro" => ["bia", " bia "]},
+        {"livro" => ["ana"]},
+        {"livro" => "bia"}
+      ]
+      invalid_waitlists.each do |queues|
+        original = JSON.generate(@gestao.snapshot.merge("filas" => queues)).b
+        File.binwrite(path, original)
+        assert_raises(ArgumentError) do
+          EmprestaComunidade::Gestao.carregar(path, hoje: -> { DIA })
+        end
+        assert_equal original, File.binread(path)
+      end
+    end
+  end
+
   def test_persistence_preserves_renewal_count
     @gestao.emprestar("livro", "ana")
     @gestao.renovar("livro", "ana")

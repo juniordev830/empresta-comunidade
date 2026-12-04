@@ -297,12 +297,7 @@ module EmprestaComunidade
           "renovacoes" => renovacoes
         }
       end
-      dados.fetch("filas").each do |item_id, fila|
-        raise ArgumentError, "fila inválida" unless fila.is_a?(Array) && fila.uniq == fila
-        fila.each do |participante_id|
-          gestao.reservar(item_id, participante_id)
-        end
-      end
+      gestao.send(:restaurar_filas, dados.fetch("filas"))
       eventos = dados.fetch("historico")
       unless eventos.all? { |e| e.is_a?(Hash) && e["sequencia"].is_a?(Integer) && e["tipo"].is_a?(String) } &&
              eventos.map { |e| e["sequencia"] } == (1..eventos.length).to_a
@@ -316,6 +311,23 @@ module EmprestaComunidade
     end
 
     private
+
+    def restaurar_filas(filas)
+      # Após devolução, um item pode estar disponível e ainda ter fila.
+      # A regra de reservar um item em uso vale para novas reservas, não para restaurar.
+      filas.each do |item_id, fila|
+        item!(item_id)
+        raise ArgumentError, "fila inválida" unless fila.is_a?(Array) && fila.uniq == fila
+
+        fila.each do |participante_id|
+          participante!(participante_id)
+          if @ativos[item_id]&.fetch("participante_id") == participante_id
+            raise ArgumentError, "você já possui o item"
+          end
+        end
+        @filas[item_id] = fila.dup unless fila.empty?
+      end
+    end
 
     # CSV quoting alone does not prevent formulas from executing in spreadsheet
     # software. Preserve raw JSON records and only escape risky CSV text cells.

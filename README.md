@@ -101,6 +101,8 @@ O [guia de validação](docs/GUIA_DE_VALIDACAO.md) contém testes de regressão,
 
 O catálogo legado `Catalogo` agora limita IDs, descrições e nomes de pessoas a 200 caracteres, sem caracteres de controle. Também limita o armazenamento em memória a 5.000 itens; tentativas rejeitadas não alteram disponibilidades ou empréstimos.
 
+Um item devolvido ainda pode ter uma fila de espera. Ao salvar e reabrir o estado, essa fila mantém a mesma ordem, e somente o primeiro participante pode retirar o item.
+
 ## Código e roteiro de estudo
 
 Como impediria que o mesmo exemplar aparecesse emprestado a duas pessoas? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
