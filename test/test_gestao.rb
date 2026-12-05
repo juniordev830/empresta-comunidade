@@ -314,6 +314,39 @@ class GestaoTest < Minitest::Test
     end
   end
 
+  def test_restores_maximum_active_loans_and_counts_participants_separately
+    %w[furadeira livro camera].each { |item| @gestao.emprestar(item, "ana") }
+    @gestao.emprestar("kit", "bia")
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      @gestao.salvar(path)
+      original = File.binread(path)
+      restored = EmprestaComunidade::Gestao.carregar(path, hoje: -> { DIA })
+      assert_equal 3, restored.emprestimos_de("ana").length
+      assert_equal 1, restored.emprestimos_de("bia").length
+      assert_equal @gestao.snapshot, restored.snapshot
+      assert_equal original, File.binread(path)
+    end
+  end
+
+  def test_rejects_inconsistent_active_loan_count_without_changing_backup
+    %w[furadeira livro camera].each { |item| @gestao.emprestar(item, "ana") }
+    @gestao.emprestar("kit", "bia")
+    data = @gestao.snapshot
+    data.fetch("ativos").find { |loan| loan["item_id"] == "kit" }["participante_id"] = "ana"
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "inconsistente.json")
+      original = JSON.generate(data).b
+      File.binwrite(path, original)
+      error = assert_raises(ArgumentError) do
+        EmprestaComunidade::Gestao.carregar(path, hoje: -> { DIA })
+      end
+      assert_match(/limite de empréstimos ativos/, error.message)
+      assert_equal original, File.binread(path)
+      assert_equal 3, @gestao.emprestimos_de("ana").length
+    end
+  end
+
   def test_persistence_preserves_renewal_count
     @gestao.emprestar("livro", "ana")
     @gestao.renovar("livro", "ana")

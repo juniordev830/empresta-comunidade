@@ -16,6 +16,8 @@ ferramentas e equipamentos. **Sem servidor, contas externas ou dependências de 
 - Lista de espera FIFO, cancelamento e prioridade de quem reservou primeiro.
 - Histórico auditável, indicadores operacionais e exportação CSV com proteção contra células interpretadas como fórmulas.
 - Persistência JSON local com escrita por arquivo temporário e restauração validada.
+  Backups acima do limite de três empréstimos ativos por participante são
+  rejeitados sem gravação. Veja a [especificação](docs/specs/001-limite-na-restauracao.md).
 
 ## Requisitos e testes
 

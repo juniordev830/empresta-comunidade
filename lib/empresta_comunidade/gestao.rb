@@ -277,6 +277,7 @@ module EmprestaComunidade
         gestao.cadastrar_item(i.fetch("id"), i.fetch("nome"), categoria: i.fetch("categoria"),
                              descricao: i["descricao"])
       end
+      ativos_por_participante = Hash.new(0)
       dados.fetch("ativos").each do |loan|
         inicio = Date.iso8601(loan.fetch("retirada"))
         prazo = Date.iso8601(loan.fetch("prazo"))
@@ -289,6 +290,10 @@ module EmprestaComunidade
         raise ArgumentError, "empréstimo duplicado" if gestao.instance_variable_get(:@ativos).key?(item_id)
         gestao.send(:item!, item_id)
         participante = gestao.send(:participante!, participante_id)
+        ativos_por_participante[participante_id] += 1
+        if ativos_por_participante[participante_id] > MAX_EMPRESTIMOS
+          raise ArgumentError, "limite de empréstimos ativos por participante excedido no backup"
+        end
         gestao.catalogo.emprestar(item_id, pessoa: participante.fetch("nome"),
                                  data_emprestimo: inicio, prazo: prazo)
         gestao.instance_variable_get(:@ativos)[item_id] = {
