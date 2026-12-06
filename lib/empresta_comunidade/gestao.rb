@@ -265,7 +265,14 @@ module EmprestaComunidade
       dados = JSON.parse(File.read(caminho))
       raise ArgumentError, "formato de dados inválido" unless dados.is_a?(Hash) && dados["versao"] == 1
       %w[participantes itens ativos historico].each do |chave|
-        raise ArgumentError, "campo inválido: #{chave}" unless dados[chave].is_a?(Array)
+        registros = dados[chave]
+        raise ArgumentError, "campo inválido: #{chave}" unless registros.is_a?(Array)
+
+        registros.each_with_index do |registro, indice|
+          unless registro.is_a?(Hash)
+            raise ArgumentError, "registro inválido: #{chave}[#{indice}] deve ser um objeto"
+          end
+        end
       end
       raise ArgumentError, "filas inválidas" unless dados["filas"].is_a?(Hash)
 
@@ -304,7 +311,7 @@ module EmprestaComunidade
       end
       gestao.send(:restaurar_filas, dados.fetch("filas"))
       eventos = dados.fetch("historico")
-      unless eventos.all? { |e| e.is_a?(Hash) && e["sequencia"].is_a?(Integer) && e["tipo"].is_a?(String) } &&
+      unless eventos.all? { |e| e["sequencia"].is_a?(Integer) && e["tipo"].is_a?(String) } &&
              eventos.map { |e| e["sequencia"] } == (1..eventos.length).to_a
         raise ArgumentError, "histórico inválido"
       end
