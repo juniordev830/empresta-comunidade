@@ -347,6 +347,29 @@ class GestaoTest < Minitest::Test
     end
   end
 
+  def test_backup_reports_the_position_of_a_non_object_record
+    @gestao.emprestar("furadeira", "ana")
+    original = @gestao.snapshot
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      %w[participantes itens ativos historico].each do |field|
+        [nil, [], "registro incompleto"].each do |value|
+          data = JSON.parse(JSON.generate(original))
+          index = data.fetch(field).length
+          data.fetch(field) << value
+          serialized = JSON.generate(data)
+          File.binwrite(path, serialized)
+          error = assert_raises(ArgumentError) do
+            EmprestaComunidade::Gestao.carregar(path, hoje: -> { DIA })
+          end
+          assert_includes error.message, "#{field}[#{index}]"
+          assert_equal serialized.b, File.binread(path)
+        end
+      end
+    end
+    assert_equal original, @gestao.snapshot
+  end
+
   def test_persistence_preserves_renewal_count
     @gestao.emprestar("livro", "ana")
     @gestao.renovar("livro", "ana")
