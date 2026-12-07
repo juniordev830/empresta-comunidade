@@ -396,6 +396,37 @@ class GestaoTest < Minitest::Test
     end
   end
 
+  def test_backup_rejects_duration_inconsistent_with_number_of_renewals
+    @gestao.emprestar("livro", "ana", dias: 90)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      [[0, 91], [1, 181], [1, 1], [2, 2]].each do |renovacoes, duracao|
+        backup = @gestao.snapshot
+        loan = backup.fetch("ativos").first
+        loan["renovacoes"] = renovacoes
+        loan["prazo"] = (DIA + duracao).iso8601
+        serialized = JSON.generate(backup)
+        File.write(path, serialized)
+
+        error = assert_raises(ArgumentError) { EmprestaComunidade::Gestao.carregar(path) }
+        assert_match(/prazo.*renovações/, error.message)
+        assert_equal serialized.b, File.binread(path)
+      end
+    end
+  end
+
+  def test_backup_preserves_minimum_duration_after_two_renewals
+    @gestao.emprestar("livro", "ana", dias: 1)
+    2.times { @gestao.renovar("livro", "ana", dias: 1) }
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      @gestao.salvar(path)
+      restored = EmprestaComunidade::Gestao.carregar(path, hoje: -> { DIA })
+      assert_equal (DIA + 3).iso8601, restored.emprestimos_ativos.first.fetch("prazo")
+      assert_equal @gestao.snapshot, restored.snapshot
+    end
+  end
+
   def test_invalid_json_and_schema_are_rejected
     Dir.mktmpdir do |dir|
       path = File.join(dir, "estado.json")

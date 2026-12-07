@@ -13,6 +13,7 @@ module EmprestaComunidade
     MAX_EMPRESTIMOS = 3
     MAX_RENOVACOES = 2
     PRAZO_PADRAO = 14
+    MAX_DIAS_POR_PERIODO = 90
     CATEGORIAS = %w[livro ferramenta equipamento outro].freeze
 
     attr_reader :catalogo
@@ -293,7 +294,10 @@ module EmprestaComunidade
         participante_id = loan.fetch("participante_id")
         renovacoes = loan.fetch("renovacoes")
         raise ArgumentError, "renovações inválidas" unless renovacoes.is_a?(Integer) && renovacoes.between?(0, MAX_RENOVACOES)
-        raise ArgumentError, "prazo excessivo" unless (prazo - inicio).to_i.between?(1, 270)
+        periodos = renovacoes + 1
+        unless (prazo - inicio).between?(periodos, periodos * MAX_DIAS_POR_PERIODO)
+          raise ArgumentError, "prazo incompatível com a quantidade de renovações no backup"
+        end
         raise ArgumentError, "empréstimo duplicado" if gestao.instance_variable_get(:@ativos).key?(item_id)
         gestao.send(:item!, item_id)
         participante = gestao.send(:participante!, participante_id)
@@ -370,7 +374,7 @@ module EmprestaComunidade
     end
 
     def dias_validos(valor)
-      raise ArgumentError, "dias devem estar entre 1 e 90" unless valor.is_a?(Integer) && valor.between?(1, 90)
+      raise ArgumentError, "dias devem estar entre 1 e #{MAX_DIAS_POR_PERIODO}" unless valor.is_a?(Integer) && valor.between?(1, MAX_DIAS_POR_PERIODO)
       valor
     end
 
