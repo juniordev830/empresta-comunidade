@@ -68,6 +68,22 @@ class GestaoTest < Minitest::Test
     assert_equal [], @gestao.pesquisar(categoria: "livro", disponivel: true)
   end
 
+  def test_search_ignores_diacritics_without_changing_catalog_records
+    @gestao.cadastrar_item("áudio-1", "Microfone", categoria: "equipamento", descricao: "Captação portátil")
+    @gestao.cadastrar_item("video-1", "Câmera portátil", categoria: "equipamento")
+    @gestao.emprestar("video-1", "ana")
+    antes = @gestao.snapshot
+
+    assert_equal ["video-1"], @gestao.pesquisar(termo: "CAMERA", categoria: "equipamento", disponivel: false).map { |i| i["id"] }
+    assert_equal %w[camera video-1], @gestao.pesquisar(termo: "Ca\u0302mera").map { |i| i["id"] }
+    assert_equal ["áudio-1"], @gestao.pesquisar(termo: "AUDIO-1").map { |i| i["id"] }
+    resultado = @gestao.pesquisar(termo: "captacao portatil", disponivel: true)
+    assert_equal 1, resultado.length
+    assert_equal "Captação portátil", resultado.fetch(0).fetch("descricao")
+    assert_empty @gestao.pesquisar(termo: "\u0302")
+    assert_equal antes, @gestao.snapshot
+  end
+
   def test_search_rejects_invalid_filters
     assert_raises(ArgumentError) { @gestao.pesquisar(categoria: "carro") }
     assert_raises(ArgumentError) { @gestao.pesquisar(disponivel: "sim") }
