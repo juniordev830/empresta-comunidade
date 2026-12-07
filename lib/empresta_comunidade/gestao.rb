@@ -74,13 +74,18 @@ module EmprestaComunidade
       unless disponivel.nil? || disponivel == true || disponivel == false
         raise ArgumentError, "disponivel deve ser booleano"
       end
-      termo = texto_opcional(termo, "termo")&.downcase
+      termo = texto_opcional(termo, "termo")
+      termo = normalizar_busca(termo) if termo
+      return [] if termo == ""
 
       itens.select do |item|
         categoria_ok = categoria.nil? || item.fetch("categoria") == categoria
         disponibilidade_ok = disponivel.nil? || item.fetch("disponivel") == disponivel
-        texto = [item.fetch("id"), item.fetch("nome"), item["descricao"]].compact.join(" ").downcase
-        categoria_ok && disponibilidade_ok && (termo.nil? || texto.include?(termo))
+        next false unless categoria_ok && disponibilidade_ok
+        next true if termo.nil?
+
+        texto = [item.fetch("id"), item.fetch("nome"), item["descricao"]].compact.join(" ")
+        normalizar_busca(texto).include?(termo)
       end
     end
 
@@ -355,6 +360,10 @@ module EmprestaComunidade
 
     def hoje
       data_valida(@hoje.call)
+    end
+
+    def normalizar_busca(texto)
+      texto.encode(Encoding::UTF_8).unicode_normalize(:nfd).downcase.gsub(/\p{M}/u, "")
     end
 
     def texto_obrigatorio(valor, campo)

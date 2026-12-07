@@ -9,7 +9,8 @@ ferramentas e equipamentos. **Sem servidor, contas externas ou dependências de 
 
 - Catálogo legado `Catalogo` preservado (API `cadastrar`, `emprestar`, `devolver` e `disponivel?`).
 - Participantes com identificador único, nome e contato opcional.
-- Itens categorizados, descrições e busca por texto/disponibilidade.
+- Itens categorizados, descrições e busca por texto/disponibilidade. A busca aceita
+  `CAMERA` para encontrar `Câmera`, sem mudar o ID, nome ou descrição cadastrados.
 - Empréstimos com prazo configurável (1 a 90 dias), limite de três por participante.
 - Atrasos calculados por dia, sem considerar o próprio vencimento como atraso.
 - Renovações limitadas a duas, bloqueadas após o vencimento ou diante de reservas.
