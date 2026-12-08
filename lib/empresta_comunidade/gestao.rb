@@ -176,7 +176,7 @@ module EmprestaComunidade
       raise ArgumentError, "reserva duplicada" if fila.include?(participante_id)
       fila << participante_id
       registrar("reservado", item_id: item_id, participante_id: participante_id)
-      fila.dup
+      copiar_ids(fila)
     end
 
     def cancelar_reserva(item_id, participante_id)
@@ -186,13 +186,13 @@ module EmprestaComunidade
       raise ArgumentError, "reserva inexistente" unless fila.delete(participante_id)
 
       registrar("reserva_cancelada", item_id: item_id, participante_id: participante_id)
-      fila.dup
+      copiar_ids(fila)
     end
 
     def lista_espera(item_id)
       item_id = texto_obrigatorio(item_id, "item")
       item!(item_id)
-      @filas.fetch(item_id, []).dup
+      copiar_ids(@filas.fetch(item_id, []))
     end
 
     def emprestimos_de(participante_id)
@@ -252,7 +252,7 @@ module EmprestaComunidade
         "participantes" => participantes,
         "itens" => @metadados.keys.sort.map { |id| copia(@metadados.fetch(id)) },
         "ativos" => emprestimos_ativos,
-        "filas" => @filas.reject { |_id, fila| fila.empty? }.transform_values(&:dup),
+        "filas" => @filas.reject { |_id, fila| fila.empty? }.transform_values { |fila| copiar_ids(fila) },
         "historico" => historico
       }
     end
@@ -334,6 +334,11 @@ module EmprestaComunidade
     end
 
     private
+
+    # Strings também são mutáveis; copiar só o array expõe a ordem da fila.
+    def copiar_ids(fila)
+      fila.map(&:dup)
+    end
 
     def restaurar_filas(filas)
       # Após devolução, um item pode estar disponível e ainda ter fila.

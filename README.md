@@ -77,7 +77,8 @@ quem está com cada item.
 de até 200 caracteres. Datas de operação são instâncias `Date`. O empréstimo
 só pode ser feito se o item estiver disponível e, havendo fila, se o solicitante
 for o primeiro. A devolução não permite data anterior à retirada. As consultas
-retornam cópias dos registros, evitando mutações externas acidentais.
+retornam cópias dos registros, inclusive dos identificadores da fila de espera.
+Editar a lista retornada não muda sua ordem nem altera o próximo empréstimo.
 
 As consultas de empréstimos por participante e de fila de espera ignoram
 espaços nas pontas do ID, como o cadastro. O ID continua distinguindo
