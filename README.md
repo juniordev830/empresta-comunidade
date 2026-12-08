@@ -79,6 +79,11 @@ só pode ser feito se o item estiver disponível e, havendo fila, se o solicitan
 for o primeiro. A devolução não permite data anterior à retirada. As consultas
 retornam cópias dos registros, evitando mutações externas acidentais.
 
+As consultas de empréstimos por participante e de fila de espera ignoram
+espaços nas pontas do ID, como o cadastro. O ID continua distinguindo
+maiúsculas de minúsculas. Veja os
+[critérios](docs/specs/002-identificadores-nas-consultas.md).
+
 O JSON salvo contém dados dos participantes, catálogo, empréstimos, reservas
 e eventos. **Não salve contatos reais em repositórios públicos.** Adicione
 `estado.json` ao `.gitignore` de sua instalação ou armazene-o fora do repositório.

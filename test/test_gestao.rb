@@ -201,6 +201,28 @@ class GestaoTest < Minitest::Test
     assert_equal ["caio"], @gestao.lista_espera("livro")
   end
 
+  def test_waitlist_uses_the_normalized_item_id
+    @gestao.emprestar("livro", "ana")
+    @gestao.reservar("livro", "bia")
+    @gestao.reservar("livro", "caio")
+    @gestao.devolver("livro")
+    before = @gestao.snapshot
+
+    assert_equal %w[bia caio], @gestao.lista_espera(" livro ")
+    assert_raises(ArgumentError) { @gestao.lista_espera(" Livro ") }
+    assert_equal before, @gestao.snapshot
+  end
+
+  def test_participant_loans_use_the_normalized_participant_id
+    @gestao.emprestar("livro", " ana ", dias: 10)
+    @gestao.emprestar("camera", "ana", dias: 2)
+    before = @gestao.snapshot
+
+    assert_equal %w[camera livro], @gestao.emprestimos_de(" ana ").map { |entry| entry.fetch("item_id") }
+    assert_raises(ArgumentError) { @gestao.emprestimos_de(" Ana ") }
+    assert_equal before, @gestao.snapshot
+  end
+
   def test_cannot_reserve_available_or_own_item
     assert_raises(ArgumentError) { @gestao.reservar("livro", "bia") }
     @gestao.emprestar("livro", "ana")

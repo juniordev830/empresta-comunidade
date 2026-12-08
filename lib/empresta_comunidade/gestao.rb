@@ -190,12 +190,14 @@ module EmprestaComunidade
     end
 
     def lista_espera(item_id)
-      item!(texto_obrigatorio(item_id, "item"))
+      item_id = texto_obrigatorio(item_id, "item")
+      item!(item_id)
       @filas.fetch(item_id, []).dup
     end
 
     def emprestimos_de(participante_id)
-      participante!(texto_obrigatorio(participante_id, "participante"))
+      participante_id = texto_obrigatorio(participante_id, "participante")
+      participante!(participante_id)
       @ativos.values.select { |e| e.fetch("participante_id") == participante_id }
              .sort_by { |e| e.fetch("prazo") }.map { |e| copia(e) }
     end
