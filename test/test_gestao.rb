@@ -201,6 +201,43 @@ class GestaoTest < Minitest::Test
     assert_equal ["caio"], @gestao.lista_espera("livro")
   end
 
+  def test_reservation_and_cancellation_return_detached_waitlist_ids
+    @gestao.emprestar("livro", "ana")
+    resposta = @gestao.reservar("livro", "bia")
+    resposta.first.replace("caio")
+    assert_equal ["bia"], @gestao.lista_espera("livro")
+    assert_equal "bia", @gestao.historico(tipo: "reservado").first.fetch("participante_id")
+
+    @gestao.reservar("livro", "caio")
+    restante = @gestao.cancelar_reserva("livro", "bia")
+    restante.first.replace("bia")
+    assert_equal ["caio"], @gestao.lista_espera("livro")
+    assert_equal %w[bia caio], @gestao.historico(tipo: "reservado").map { |e| e.fetch("participante_id") }
+  end
+
+  def test_waitlist_lookup_and_snapshot_can_be_edited_without_reordering_saved_waitlist
+    @gestao.emprestar("livro", "ana")
+    @gestao.reservar("livro", "bia")
+    @gestao.reservar("livro", "caio")
+
+    visao = @gestao.lista_espera("livro")
+    visao.first.upcase!
+    assert_equal %w[bia caio], @gestao.lista_espera("livro")
+
+    copia = @gestao.snapshot
+    copia.fetch("filas").fetch("livro").first.replace("caio")
+    @gestao.devolver("livro")
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      @gestao.salvar(path)
+      restored = EmprestaComunidade::Gestao.carregar(path, hoje: -> { DIA })
+      assert_equal %w[bia caio], restored.lista_espera("livro")
+      assert_raises(ArgumentError) { restored.emprestar("livro", "caio") }
+      assert_equal "bia", restored.emprestar("livro", "bia").fetch("participante_id")
+      assert_equal ["caio"], restored.lista_espera("livro")
+    end
+  end
+
   def test_waitlist_uses_the_normalized_item_id
     @gestao.emprestar("livro", "ana")
     @gestao.reservar("livro", "bia")
