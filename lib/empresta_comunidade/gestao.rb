@@ -213,6 +213,8 @@ module EmprestaComunidade
     end
 
     def historico(tipo: nil, item_id: nil, participante_id: nil)
+      item_id = item_id.strip if item_id.is_a?(String)
+      participante_id = participante_id.strip if participante_id.is_a?(String)
       eventos = @historico
       eventos = eventos.select { |e| e.fetch("tipo") == tipo } if tipo
       eventos = eventos.select { |e| e["item_id"] == item_id } if item_id

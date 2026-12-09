@@ -332,6 +332,21 @@ class GestaoTest < Minitest::Test
     assert_equal [], @gestao.historico(tipo: "devolvido", item_id: "camera")
   end
 
+  def test_history_filters_use_normalized_item_and_participant_ids
+    @gestao.emprestar("livro", "ana")
+    @gestao.emprestar("camera", "bia")
+    @gestao.devolver("livro")
+    original = @gestao.snapshot
+
+    esperado = @gestao.historico(tipo: "devolvido", item_id: "livro", participante_id: "ana")
+    assert_equal 1, esperado.length
+    assert_equal esperado, @gestao.historico(tipo: "devolvido", item_id: "  livro ",
+                                              participante_id: " ana  ")
+    assert_empty @gestao.historico(item_id: "LIVRO", participante_id: "ana")
+    assert_empty @gestao.historico(item_id: "desconhecido")
+    assert_equal original, @gestao.snapshot
+  end
+
   def test_persistence_roundtrip_preserves_loan_and_waitlist
     @gestao.emprestar("livro", "ana", dias: 4)
     @gestao.reservar("livro", "bia")
