@@ -324,6 +324,31 @@ class GestaoTest < Minitest::Test
     assert_equal 4, @gestao.itens.size
   end
 
+  def test_return_cannot_precede_a_renewal_even_after_restore
+    @gestao.emprestar("livro", "ana")
+    @gestao.renovar("livro", "ana", data: DIA + 3)
+    @gestao.renovar("livro", "ana", data: DIA + 1)
+    @gestao.reservar("livro", "bia")
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      @gestao.salvar(path)
+      restaurado = EmprestaComunidade::Gestao.carregar(path, hoje: -> { DIA })
+      [@gestao, restaurado].each do |gestao|
+        antes = gestao.snapshot
+        erro = assert_raises(ArgumentError) { gestao.devolver("livro", data: DIA + 2) }
+        assert_match(/devolução anterior a uma renovação/, erro.message)
+        assert_equal antes, gestao.snapshot
+        refute gestao.catalogo.disponivel?("livro")
+
+        devolvido = gestao.devolver("livro", data: DIA + 3)
+        assert_equal (DIA + 3).iso8601, devolvido["devolucao"]
+        assert gestao.catalogo.disponivel?("livro")
+        assert_equal ["bia"], gestao.lista_espera("livro")
+      end
+    end
+  end
+
   def test_history_filters_by_type_and_item
     @gestao.emprestar("livro", "ana")
     @gestao.devolver("livro")
