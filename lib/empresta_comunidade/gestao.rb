@@ -125,6 +125,9 @@ module EmprestaComunidade
       if data < Date.iso8601(emprestimo.fetch("retirada"))
         raise ArgumentError, "devolução anterior à retirada"
       end
+      if emprestimo.fetch("renovacoes").positive? && renovado_depois_de?(emprestimo, data)
+        raise ArgumentError, "devolução anterior a uma renovação"
+      end
 
       registro = @catalogo.emprestimos_ativos.find { |loan| loan.item.id == item_id }
       raise ArgumentError, "catálogo inconsistente" unless registro
@@ -336,6 +339,27 @@ module EmprestaComunidade
     end
 
     private
+
+    def renovado_depois_de?(emprestimo, data)
+      @historico.reverse_each do |evento|
+        next unless evento["item_id"] == emprestimo.fetch("item_id")
+
+        # Só interessam os eventos do empréstimo ativo.
+        tipo = evento["tipo"]
+        break if tipo == "emprestado" || tipo == "devolvido"
+        next unless tipo == "renovado" && evento["participante_id"] == emprestimo.fetch("participante_id")
+
+        registrada = evento["data"]
+        next unless registrada.is_a?(String)
+
+        begin
+          return true if Date.iso8601(registrada) > data
+        rescue ArgumentError
+          # Backups antigos podem não ter datas válidas em todos os eventos.
+        end
+      end
+      false
+    end
 
     # Strings também são mutáveis; copiar só o array expõe a ordem da fila.
     def copiar_ids(fila)

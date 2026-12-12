@@ -76,7 +76,8 @@ quem está com cada item.
 `Gestao` é uma camada opcional sobre o catálogo original. IDs são strings não vazias
 de até 200 caracteres. Datas de operação são instâncias `Date`. O empréstimo
 só pode ser feito se o item estiver disponível e, havendo fila, se o solicitante
-for o primeiro. A devolução não permite data anterior à retirada. As consultas
+for o primeiro. A devolução não permite data anterior à retirada ou a uma
+renovação registrada no empréstimo ativo. As consultas
 retornam cópias dos registros, inclusive dos identificadores da fila de espera.
 Editar a lista retornada não muda sua ordem nem altera o próximo empréstimo.
 
