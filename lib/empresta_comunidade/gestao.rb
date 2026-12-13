@@ -97,6 +97,10 @@ module EmprestaComunidade
       data = data_valida(data)
       dias = dias_validos(dias)
       raise ArgumentError, "item indisponível" unless @catalogo.disponivel?(item_id)
+      ultima_devolucao = data_da_ultima_devolucao(item_id)
+      if ultima_devolucao && data < ultima_devolucao
+        raise ArgumentError, "retirada anterior à última devolução"
+      end
       raise ArgumentError, "limite de empréstimos atingido" if emprestimos_de(participante_id).length >= MAX_EMPRESTIMOS
 
       fila = @filas.fetch(item_id, [])
@@ -340,6 +344,23 @@ module EmprestaComunidade
     end
 
     private
+
+    def data_da_ultima_devolucao(item_id)
+      ultima_data = nil
+      @historico.each do |evento|
+        next unless evento["item_id"] == item_id && evento["tipo"] == "devolvido"
+        registrada = evento["data"]
+        next unless registrada.is_a?(String)
+
+        begin
+          data = Date.iso8601(registrada)
+          ultima_data = data if ultima_data.nil? || data > ultima_data
+        rescue Date::Error
+          # Backups antigos podem conter eventos sem uma data válida.
+        end
+      end
+      ultima_data
+    end
 
     def renovado_depois_de?(emprestimo, data)
       @historico.reverse_each do |evento|

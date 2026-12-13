@@ -368,6 +368,56 @@ class GestaoTest < Minitest::Test
     end
   end
 
+  def test_next_loan_cannot_precede_a_recorded_return_even_after_restore
+    @gestao.emprestar("livro", "ana")
+    @gestao.reservar("livro", "bia")
+    @gestao.devolver("livro", data: DIA + 3)
+    @gestao.emprestar("camera", "caio")
+    @gestao.devolver("camera", data: DIA + 7)
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      @gestao.salvar(path)
+      restaurada = EmprestaComunidade::Gestao.carregar(path, hoje: -> { DIA })
+      [@gestao, restaurada].each do |gestao|
+        antes = gestao.snapshot
+        erro = assert_raises(ArgumentError) { gestao.emprestar("livro", "bia", data: DIA + 2) }
+        assert_match(/retirada anterior à última devolução/, erro.message)
+        assert_equal antes, gestao.snapshot
+        assert gestao.catalogo.disponivel?("livro")
+        assert_equal ["bia"], gestao.lista_espera("livro")
+
+        emprestimo = gestao.emprestar("livro", "bia", data: DIA + 3)
+        assert_equal (DIA + 3).iso8601, emprestimo.fetch("retirada")
+        assert_empty gestao.lista_espera("livro")
+      end
+    end
+  end
+
+  def test_restored_history_uses_newest_return_date_not_last_appended_event
+    @gestao.emprestar("livro", "ana")
+    @gestao.devolver("livro", data: DIA + 7)
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "historico-antigo.json")
+      legado = @gestao.snapshot
+      historico = legado.fetch("historico")
+      retorno = historico.last
+      historico << retorno.merge("sequencia" => historico.length + 1, "tipo" => "emprestado",
+                                 "participante_id" => "caio", "data" => (DIA + 1).iso8601)
+      historico << retorno.merge("sequencia" => historico.length + 1,
+                                 "participante_id" => "caio", "data" => (DIA + 3).iso8601)
+      historico << retorno.merge("sequencia" => historico.length + 1, "data" => "data antiga inválida")
+      File.write(path, JSON.generate(legado))
+
+      gestao = EmprestaComunidade::Gestao.carregar(path)
+      antes = gestao.snapshot
+      assert_raises(ArgumentError) { gestao.emprestar("livro", "bia", data: DIA + 4) }
+      assert_equal antes, gestao.snapshot
+      assert_equal (DIA + 7).iso8601, gestao.emprestar("livro", "bia", data: DIA + 7).fetch("retirada")
+    end
+  end
+
   def test_history_filters_by_type_and_item
     @gestao.emprestar("livro", "ana")
     @gestao.devolver("livro")
