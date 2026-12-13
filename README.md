@@ -84,7 +84,10 @@ quem está com cada item.
 de até 200 caracteres. Datas de operação são instâncias `Date`. O empréstimo
 só pode ser feito se o item estiver disponível e, havendo fila, se o solicitante
 for o primeiro. A devolução não permite data anterior à retirada ou a uma
-renovação registrada no empréstimo ativo. As consultas
+renovação registrada no empréstimo ativo. Uma nova retirada pode ocorrer no
+mesmo dia da devolução com a data mais recente do item, mas não antes dela,
+para não sobrepor empréstimos no histórico. A regra continua valendo após
+recarregar o JSON. As consultas
 retornam cópias dos registros, inclusive dos identificadores da fila de espera.
 Editar a lista retornada não muda sua ordem nem altera o próximo empréstimo.
 
