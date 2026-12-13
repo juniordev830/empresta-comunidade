@@ -68,6 +68,13 @@ fórmulas ao abrir o arquivo em planilhas.
 A proteção é aplicada **somente à saída CSV**: os IDs, nomes e demais campos
 no catálogo, histórico e JSON salvo continuam com os valores originais. Testes
 cobrem conteúdo suspeito, espaços Unicode, células legítimas e exportação vazia.
+
+Para exportar apenas os empréstimos ativos que já venceram em uma data,
+use `gestao.exportar_csv(atrasados_em: Date.new(2026, 11, 16))`.
+O vencimento no próprio dia não conta como atraso. A opção preserva as
+colunas, a ordem por prazo e ID e a proteção de células, sem mudar o estado.
+Sem resultados, a exportação contém apenas o cabeçalho.
+
 Guarde relatórios de empréstimos em local privado, pois os dados podem indicar
 quem está com cada item.
 

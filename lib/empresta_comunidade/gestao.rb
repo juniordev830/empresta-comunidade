@@ -238,10 +238,11 @@ module EmprestaComunidade
       }
     end
 
-    def exportar_csv
+    def exportar_csv(atrasados_em: nil)
+      emprestimos = atrasados_em.nil? ? emprestimos_ativos : atrasados(data: atrasados_em)
       CSV.generate(headers: true) do |csv|
         csv << %w[item_id nome categoria participante_id retirada prazo renovacoes]
-        emprestimos_ativos.each do |loan|
+        emprestimos.each do |loan|
           item = @metadados.fetch(loan.fetch("item_id"))
           row = [loan.fetch("item_id"), item.fetch("nome"), item.fetch("categoria"),
                  loan.fetch("participante_id"), loan.fetch("retirada"),

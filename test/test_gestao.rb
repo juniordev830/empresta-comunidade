@@ -309,6 +309,25 @@ class GestaoTest < Minitest::Test
     assert_equal "ana", csv.first["participante_id"]
   end
 
+  def test_csv_export_of_overdue_loans_preserves_schema_order_and_state
+    @gestao.emprestar("furadeira", "ana", dias: 1)
+    @gestao.emprestar("camera", "bia", dias: 1)
+    @gestao.emprestar("livro", "caio", dias: 2)
+    original = @gestao.snapshot
+
+    completo = CSV.parse(@gestao.exportar_csv, headers: true)
+    atrasados = CSV.parse(@gestao.exportar_csv(atrasados_em: DIA + 2), headers: true)
+    assert_equal %w[camera furadeira livro], completo.map { |linha| linha["item_id"] }
+    assert_equal %w[camera furadeira], atrasados.map { |linha| linha["item_id"] }
+    assert_equal completo.headers, atrasados.headers
+
+    vazio = CSV.parse(@gestao.exportar_csv(atrasados_em: DIA + 1), headers: true)
+    assert_empty vazio
+    assert_equal completo.headers, vazio.headers
+    assert_raises(ArgumentError) { @gestao.exportar_csv(atrasados_em: "2026-11-10") }
+    assert_equal original, @gestao.snapshot
+  end
+
   def test_csv_export_is_valid_when_no_loans_exist
     csv = CSV.parse(@gestao.exportar_csv, headers: true)
     assert_empty csv
