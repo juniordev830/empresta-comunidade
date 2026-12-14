@@ -268,7 +268,7 @@ module EmprestaComunidade
     end
 
     def salvar(caminho)
-      caminho = texto_obrigatorio(caminho, "caminho")
+      caminho = texto_obrigatorio(caminho, "caminho", converter_utf8: false)
       diretorio = File.dirname(File.expand_path(caminho))
       Tempfile.create(["empresta-", ".json"], diretorio) do |arquivo|
         arquivo.write(JSON.pretty_generate(snapshot))
@@ -421,10 +421,18 @@ module EmprestaComunidade
       texto.encode(Encoding::UTF_8).unicode_normalize(:nfd).downcase.gsub(/\p{M}/u, "")
     end
 
-    def texto_obrigatorio(valor, campo)
-      raise ArgumentError, "#{campo} obrigatório" unless valor.is_a?(String) && !valor.strip.empty?
-      raise ArgumentError, "#{campo} muito longo" if valor.strip.length > 200
-      valor.strip
+    def texto_obrigatorio(valor, campo, converter_utf8: true)
+      raise ArgumentError, "#{campo} obrigatório" unless valor.is_a?(String)
+      if converter_utf8
+        raise ArgumentError, "#{campo} com codificação inválida" unless valor.valid_encoding?
+        valor = valor.encode(Encoding::UTF_8)
+      end
+      texto = valor.strip
+      raise ArgumentError, "#{campo} obrigatório" if texto.empty?
+      raise ArgumentError, "#{campo} muito longo" if texto.length > 200
+      texto
+    rescue EncodingError
+      raise ArgumentError, "#{campo} com codificação inválida"
     end
 
     def texto_opcional(valor, campo)
