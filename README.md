@@ -105,6 +105,8 @@ O sistema não implementa autenticação, sincronização multiusuário ou cript
 dos arquivos locais. Para produção, planeje controle de acesso, backup e
 persistência transacional.
 
+Para planejar devoluções, use `gestao.vencendo(de: Date.new(2026, 11, 8), ate: Date.new(2026, 11, 15))`. A consulta só retorna empréstimos ativos com prazo no intervalo inclusivo, ordenados por prazo e ID do item, sem alterar empréstimos, filas ou histórico.
+
 ## Evolução e compatibilidade
 
 A API original de `Catalogo` continua utilizável sem `Gestao`. Esta branch

@@ -213,6 +213,15 @@ module EmprestaComunidade
       @ativos.values.sort_by { |e| [e.fetch("prazo"), e.fetch("item_id")] }.map { |e| copia(e) }
     end
 
+    # Consulta local de devoluções previstas, sem alterar empréstimos ou filas.
+    def vencendo(de:, ate:)
+      de = data_valida(de)
+      ate = data_valida(ate)
+      raise ArgumentError, "intervalo de prazos invertido" if de > ate
+
+      emprestimos_ativos.select { |loan| Date.iso8601(loan.fetch("prazo")).between?(de, ate) }
+    end
+
     def atrasados(data: hoje)
       data = data_valida(data)
       emprestimos_ativos.select { |e| Date.iso8601(e.fetch("prazo")) < data }

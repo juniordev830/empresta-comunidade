@@ -18,6 +18,25 @@ class GestaoTest < Minitest::Test
     @gestao.cadastrar_item("kit", "Kit", categoria: "outro")
   end
 
+  def test_lists_active_loans_due_in_inclusive_window_without_mutation
+    @gestao.emprestar("furadeira", "ana", dias: 2, data: DIA - 3)
+    @gestao.emprestar("livro", "bia", dias: 2, data: DIA - 2)
+    @gestao.emprestar("camera", "caio", dias: 2, data: DIA)
+    @gestao.emprestar("kit", "ana", dias: 2, data: DIA + 1)
+    antes = @gestao.snapshot
+
+    assert_equal %w[livro camera], @gestao.vencendo(de: DIA, ate: DIA + 2).map { |e| e.fetch("item_id") }
+    assert_equal ["livro"], @gestao.vencendo(de: DIA, ate: DIA).map { |e| e.fetch("item_id") }
+    assert_empty @gestao.vencendo(de: DIA + 4, ate: DIA + 5)
+    assert_raises(ArgumentError) { @gestao.vencendo(de: DIA + 1, ate: DIA) }
+    assert_raises(ArgumentError) { @gestao.vencendo(de: DIA.iso8601, ate: DIA) }
+    @gestao.vencendo(de: DIA, ate: DIA).first["prazo"].replace("2026-01-01")
+    assert_equal antes, @gestao.snapshot
+
+    @gestao.devolver("livro", data: DIA)
+    assert_empty @gestao.vencendo(de: DIA, ate: DIA)
+  end
+
   def test_registers_participants_with_normalized_fields
     ana = @gestao.participantes.find { |p| p["id"] == "ana" }
     assert_equal "Ana Silva", ana["nome"]
