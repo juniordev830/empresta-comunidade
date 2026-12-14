@@ -31,6 +31,26 @@ class GestaoTest < Minitest::Test
     assert_equal before, @gestao.participantes
   end
 
+  def test_invalid_text_does_not_poison_domain_or_backup
+    antes = @gestao.snapshot
+    [+"Texto \xC3", "Texto \xFF".b].each do |invalido|
+      assert_raises(ArgumentError) { @gestao.cadastrar_participante("novo", invalido) }
+      assert_raises(ArgumentError) { @gestao.cadastrar_participante("novo", "Nome", contato: invalido) }
+      assert_raises(ArgumentError) { @gestao.cadastrar_item("novo", "Nome", descricao: invalido) }
+      assert_equal antes, @gestao.snapshot
+    end
+
+    nome = "Câmera portátil"
+    @gestao.cadastrar_item("novo", nome.encode(Encoding::ISO_8859_1), descricao: "Uso local 📷")
+    Dir.mktmpdir do |pasta|
+      caminho = File.join(pasta, "agenda.json")
+      @gestao.salvar(caminho)
+      restaurada = EmprestaComunidade::Gestao.carregar(caminho, hoje: -> { DIA })
+      assert_equal @gestao.snapshot, restaurada.snapshot
+      assert_equal nome, restaurada.pesquisar(termo: "camera portatil").fetch(0).fetch("nome")
+    end
+  end
+
   def test_rejects_empty_ids_names_and_contacts
     ["", " ", nil, 42].each do |id|
       assert_raises(ArgumentError) { @gestao.cadastrar_participante(id, "Nome") }
