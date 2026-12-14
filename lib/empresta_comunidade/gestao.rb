@@ -202,6 +202,20 @@ module EmprestaComunidade
       copiar_ids(@filas.fetch(item_id, []))
     end
 
+    # Visão operacional das filas sem identificar quem está aguardando.
+    def resumo_filas
+      @filas.keys.sort.filter_map do |item_id|
+        quantidade = @filas.fetch(item_id).size
+        next if quantidade.zero?
+
+        {
+          "item_id" => item_id.dup,
+          "reservas" => quantidade,
+          "disponivel_para_primeiro" => @catalogo.disponivel?(item_id)
+        }
+      end
+    end
+
     def emprestimos_de(participante_id)
       participante_id = texto_obrigatorio(participante_id, "participante")
       participante!(participante_id)

@@ -78,6 +78,13 @@ Sem resultados, a exportação contém apenas o cabeçalho.
 Guarde relatórios de empréstimos em local privado, pois os dados podem indicar
 quem está com cada item.
 
+### Visão das filas
+
+`gestao.resumo_filas` lista os IDs dos itens com espera, o número de reservas
+e se o item já pode ser retirado pela primeira pessoa da fila.
+A consulta não inclui nomes, contatos ou IDs de participantes,
+não muda o estado e mantém a mesma ordem por ID após restaurar o backup.
+
 ## Contratos e regras
 
 `Gestao` é uma camada opcional sobre o catálogo original. IDs são strings não vazias

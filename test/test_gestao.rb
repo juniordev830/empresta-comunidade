@@ -662,6 +662,40 @@ class GestaoTest < Minitest::Test
     end
   end
 
+  def test_queue_summary_shows_which_items_can_be_collected_without_personal_data
+    @gestao.emprestar("livro", "ana")
+    @gestao.emprestar("camera", "ana")
+    @gestao.reservar("livro", "bia")
+    @gestao.reservar("livro", "caio")
+    @gestao.reservar("camera", "caio")
+    @gestao.devolver("livro")
+    antes = @gestao.snapshot
+
+    esperado = [
+      {"item_id" => "camera", "reservas" => 1, "disponivel_para_primeiro" => false},
+      {"item_id" => "livro", "reservas" => 2, "disponivel_para_primeiro" => true}
+    ]
+    assert_equal esperado, @gestao.resumo_filas
+    @gestao.resumo_filas.first["item_id"].replace("outro")
+    assert_equal antes, @gestao.snapshot
+    assert_equal esperado, @gestao.resumo_filas
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      @gestao.salvar(path)
+      original = File.binread(path)
+      restaurada = EmprestaComunidade::Gestao.carregar(path, hoje: -> { DIA })
+      assert_equal esperado, restaurada.resumo_filas
+      assert_equal original, File.binread(path)
+    end
+
+    @gestao.cancelar_reserva("camera", "caio")
+    assert_equal [esperado.last], @gestao.resumo_filas
+    @gestao.emprestar("livro", "bia")
+    assert_equal [{"item_id" => "livro", "reservas" => 1, "disponivel_para_primeiro" => false}],
+                 @gestao.resumo_filas
+  end
+
   def test_legacy_catalog_remains_compatible
     catalogo = Catalogo.new
     item = catalogo.cadastrar("antigo", "Item antigo")
