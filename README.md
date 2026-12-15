@@ -149,3 +149,5 @@ Um item devolvido ainda pode ter uma fila de espera. Ao salvar e reabrir o estad
 Como impediria que o mesmo exemplar aparecesse emprestado a duas pessoas? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
 
 Mantido por [João Junior](https://github.com/juniordev830).
+
+Para revisar eventos de um período, use `gestao.historico(de: Date.new(2026, 11, 8), ate: Date.new(2026, 11, 15))`. Os limites são inclusivos e opcionais. Quando houver limite, eventos sem data válida não entram no resultado. Pode combinar com tipo, item ou participante; a consulta preserva a ordem e não altera o histórico.

@@ -249,13 +249,22 @@ module EmprestaComunidade
       end
     end
 
-    def historico(tipo: nil, item_id: nil, participante_id: nil)
+    def historico(tipo: nil, item_id: nil, participante_id: nil, de: nil, ate: nil)
+      de = data_valida(de) unless de.nil?
+      ate = data_valida(ate) unless ate.nil?
+      raise ArgumentError, "intervalo fora de ordem" if de && ate && de > ate
       item_id = item_id.strip if item_id.is_a?(String)
       participante_id = participante_id.strip if participante_id.is_a?(String)
       eventos = @historico
       eventos = eventos.select { |e| e.fetch("tipo") == tipo } if tipo
       eventos = eventos.select { |e| e["item_id"] == item_id } if item_id
       eventos = eventos.select { |e| e["participante_id"] == participante_id } if participante_id
+      if de || ate
+        eventos = eventos.select do |evento|
+          data = data_do_evento(evento)
+          data && (!de || data >= de) && (!ate || data <= ate)
+        end
+      end
       eventos.map { |e| copia(e) }
     end
 
@@ -374,6 +383,13 @@ module EmprestaComunidade
     end
 
     private
+
+    def data_do_evento(evento)
+      valor = evento["data"]
+      Date.iso8601(valor) if valor.is_a?(String)
+    rescue Date::Error
+      nil # Backups antigos nem sempre têm datas interpretáveis.
+    end
 
     def data_da_ultima_devolucao(item_id)
       ultima_data = nil
