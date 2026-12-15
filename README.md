@@ -78,6 +78,13 @@ Sem resultados, a exportação contém apenas o cabeçalho.
 Guarde relatórios de empréstimos em local privado, pois os dados podem indicar
 quem está com cada item.
 
+Para compartilhar a carga de devoluções atrasadas, use
+`gestao.resumo_atrasos(data: Date.new(2026, 11, 16))`. A consulta somente
+agrupa empréstimos ativos já vencidos por prazo, do mais antigo ao mais
+recente, com `prazo`, `dias_atraso` e `quantidade`. Não inclui nomes nem
+identificadores de participantes ou itens e não altera empréstimos ou filas.
+Sem atrasos, retorna uma lista vazia.
+
 ### Visão das filas
 
 `gestao.resumo_filas` lista os IDs dos itens com espera, o número de reservas
