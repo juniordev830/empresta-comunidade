@@ -37,6 +37,28 @@ class GestaoTest < Minitest::Test
     assert_empty @gestao.vencendo(de: DIA, ate: DIA)
   end
 
+  def test_summarizes_overdue_active_loans_by_due_date_without_identifiers
+    @gestao.emprestar("furadeira", "ana", dias: 1, data: DIA - 3)
+    @gestao.emprestar("livro", "bia", dias: 2, data: DIA - 4)
+    @gestao.emprestar("camera", "caio", dias: 1, data: DIA - 2)
+    @gestao.emprestar("kit", "ana", dias: 1, data: DIA - 1)
+    antes = @gestao.snapshot
+
+    esperado = [
+      { "prazo" => (DIA - 2).iso8601, "dias_atraso" => 2, "quantidade" => 2 },
+      { "prazo" => (DIA - 1).iso8601, "dias_atraso" => 1, "quantidade" => 1 }
+    ]
+    assert_equal esperado, @gestao.resumo_atrasos
+    assert_empty @gestao.resumo_atrasos(data: DIA - 2)
+    assert_raises(ArgumentError) { @gestao.resumo_atrasos(data: DIA.iso8601) }
+    @gestao.resumo_atrasos.first.fetch("prazo").replace("alterado")
+    assert_equal esperado, @gestao.resumo_atrasos
+    assert_equal antes, @gestao.snapshot
+
+    @gestao.devolver("furadeira", data: DIA)
+    assert_equal 1, @gestao.resumo_atrasos.first.fetch("quantidade")
+  end
+
   def test_registers_participants_with_normalized_fields
     ana = @gestao.participantes.find { |p| p["id"] == "ana" }
     assert_equal "Ana Silva", ana["nome"]

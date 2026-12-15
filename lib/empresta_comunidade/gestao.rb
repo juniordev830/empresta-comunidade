@@ -242,6 +242,13 @@ module EmprestaComunidade
                         .map { |e| e.merge("dias_atraso" => (data - Date.iso8601(e.fetch("prazo"))).to_i) }
     end
 
+    # Resume a fila de devoluções atrasadas sem expor identificadores.
+    def resumo_atrasos(data: hoje)
+      atrasados(data: data).group_by { |loan| loan.fetch("prazo") }.map do |prazo, loans|
+        { "prazo" => prazo.dup, "dias_atraso" => loans.first.fetch("dias_atraso"), "quantidade" => loans.size }
+      end
+    end
+
     def historico(tipo: nil, item_id: nil, participante_id: nil)
       item_id = item_id.strip if item_id.is_a?(String)
       participante_id = participante_id.strip if participante_id.is_a?(String)
