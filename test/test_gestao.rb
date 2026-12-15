@@ -18,6 +18,22 @@ class GestaoTest < Minitest::Test
     @gestao.cadastrar_item("kit", "Kit", categoria: "outro")
   end
 
+  def test_filters_history_by_inclusive_period_without_changing_order
+    @gestao.emprestar("furadeira", "ana", dias: 2, data: DIA - 1)
+    @gestao.emprestar("livro", "bia", dias: 2, data: DIA)
+    @gestao.devolver("furadeira", data: DIA)
+    @gestao.devolver("livro", data: DIA + 1)
+    antes = @gestao.snapshot
+
+    assert_equal %w[emprestado devolvido], @gestao.historico(de: DIA, ate: DIA).map { |e| e.fetch("tipo") }
+    assert_equal ["furadeira"], @gestao.historico(tipo: "devolvido", de: DIA, ate: DIA).map { |e| e.fetch("item_id") }
+    assert_equal 3, @gestao.historico(de: DIA).size
+    assert_equal 1, @gestao.historico(ate: DIA - 1).size
+    assert_raises(ArgumentError) { @gestao.historico(de: DIA + 1, ate: DIA) }
+    assert_raises(ArgumentError) { @gestao.historico(de: DIA.iso8601) }
+    assert_equal antes, @gestao.snapshot
+  end
+
   def test_lists_active_loans_due_in_inclusive_window_without_mutation
     @gestao.emprestar("furadeira", "ana", dias: 2, data: DIA - 3)
     @gestao.emprestar("livro", "bia", dias: 2, data: DIA - 2)
