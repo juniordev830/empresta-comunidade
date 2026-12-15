@@ -18,6 +18,28 @@ class GestaoTest < Minitest::Test
     @gestao.cadastrar_item("kit", "Kit", categoria: "outro")
   end
 
+  def test_summarizes_due_loans_without_identifiers_or_changes
+    @gestao.emprestar("furadeira", "ana", dias: 1, data: DIA)
+    @gestao.emprestar("livro", "bia", dias: 1, data: DIA)
+    @gestao.emprestar("camera", "caio", dias: 2, data: DIA)
+    @gestao.emprestar("kit", "ana", dias: 2, data: DIA)
+    @gestao.devolver("kit", data: DIA + 1)
+    antes = @gestao.snapshot
+    esperado = [
+      { "prazo" => (DIA + 1).iso8601, "quantidade" => 2 },
+      { "prazo" => (DIA + 2).iso8601, "quantidade" => 1 }
+    ]
+
+    resultado = @gestao.resumo_vencimentos(de: DIA + 1, ate: DIA + 2)
+    assert_equal esperado, resultado
+    resultado.first.fetch("prazo").replace("alterado")
+    assert_equal esperado, @gestao.resumo_vencimentos(de: DIA + 1, ate: DIA + 2)
+    assert_empty @gestao.resumo_vencimentos(de: DIA + 3, ate: DIA + 3)
+    assert_raises(ArgumentError) { @gestao.resumo_vencimentos(de: DIA + 2, ate: DIA + 1) }
+    assert_raises(ArgumentError) { @gestao.resumo_vencimentos(de: DIA.iso8601, ate: DIA) }
+    assert_equal antes, @gestao.snapshot
+  end
+
   def test_filters_history_by_inclusive_period_without_changing_order
     @gestao.emprestar("furadeira", "ana", dias: 2, data: DIA - 1)
     @gestao.emprestar("livro", "bia", dias: 2, data: DIA)

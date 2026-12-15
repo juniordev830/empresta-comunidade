@@ -121,6 +121,18 @@ persistência transacional.
 
 Para planejar devoluções, use `gestao.vencendo(de: Date.new(2026, 11, 8), ate: Date.new(2026, 11, 15))`. A consulta só retorna empréstimos ativos com prazo no intervalo inclusivo, ordenados por prazo e ID do item, sem alterar empréstimos, filas ou histórico.
 
+Para compartilhar apenas a quantidade de devoluções previstas por dia, sem
+expor itens nem participantes, use:
+
+```ruby
+p gestao.resumo_vencimentos(de: Date.new(2026, 11, 16), ate: Date.new(2026, 11, 30))
+# No exemplo completo: [{"prazo"=>"2026-11-30", "quantidade"=>1}]
+```
+
+O intervalo também é inclusivo. O resumo lista apenas dias com vencimentos
+ativos, em ordem de prazo, e não altera os empréstimos ou o histórico.
+
+
 ## Evolução e compatibilidade
 
 A API original de `Catalogo` continua utilizável sem `Gestao`. Esta branch

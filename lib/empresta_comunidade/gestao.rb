@@ -236,6 +236,13 @@ module EmprestaComunidade
       emprestimos_ativos.select { |loan| Date.iso8601(loan.fetch("prazo")).between?(de, ate) }
     end
 
+    # Resume devoluções previstas sem expor dados dos empréstimos.
+    def resumo_vencimentos(de:, ate:)
+      vencendo(de: de, ate: ate).map { |loan| loan.fetch("prazo") }.tally.map do |prazo, quantidade|
+        { "prazo" => prazo.dup, "quantidade" => quantidade }
+      end
+    end
+
     def atrasados(data: hoje)
       data = data_valida(data)
       emprestimos_ativos.select { |e| Date.iso8601(e.fetch("prazo")) < data }
