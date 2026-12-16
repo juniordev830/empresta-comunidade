@@ -36,26 +36,17 @@ O GitHub Actions executa verificação de sintaxe e toda a suíte de testes a ca
 
 ## Exemplo completo
 
-```ruby
-require "date"
-require_relative "lib/empresta_comunidade/gestao"
+Na raiz do clone, execute o [exemplo com dados fictícios](examples/primeiro_emprestimo.rb):
 
-gestao = EmprestaComunidade::Gestao.new
-gestao.cadastrar_participante("ana", "Ana", contato: "ana@example.test")
-gestao.cadastrar_participante("bia", "Bia")
-gestao.cadastrar_item("furadeira", "Furadeira", categoria: "ferramenta")
-
-gestao.emprestar("furadeira", "ana", dias: 7, data: Date.new(2026, 11, 8))
-gestao.reservar("furadeira", "bia")
-puts gestao.atrasados(data: Date.new(2026, 11, 16))
-gestao.devolver("furadeira", data: Date.new(2026, 11, 16))
-gestao.emprestar("furadeira", "bia", dias: 14, data: Date.new(2026, 11, 16))
-
-puts gestao.exportar_csv
-gestao.salvar("estado.json")
-restaurado = EmprestaComunidade::Gestao.carregar("estado.json")
-puts restaurado.estatisticas
+```sh
+ruby examples/primeiro_emprestimo.rb
 ```
+
+Ana devolve a furadeira em atraso e Bia, a primeira da fila, pode
+retirá-la. A saída mostra um atraso antes da devolução e um empréstimo
+ativo após restaurar o backup, com o registro de Bia no CSV. O backup é
+criado em um diretório temporário, removido ao terminar; nenhum
+`estado.json` da pasta atual é lido ou alterado.
 
 ## Exportação segura para planilhas
 
