@@ -23,6 +23,25 @@ ferramentas e equipamentos. **Sem servidor, contas externas ou dependências de 
   Backups acima do limite de três empréstimos ativos por participante são
   rejeitados sem gravação. Veja a [especificação](docs/specs/001-limite-na-restauracao.md).
 
+## Arquitetura e fluxo de dados
+
+```mermaid
+flowchart TD
+    app["Script Ruby local"] --> gestao["Gestao: empréstimos, prazos e reservas"]
+    gestao --> catalogo["Catalogo: disponibilidade dos itens"]
+    gestao --> consultas["Consultas, resumos e CSV sem gravação"]
+    gestao --> save["Salvar: grava por arquivo temporário"]
+    save --> json["Arquivo JSON escolhido"]
+    json --> restore["Carregar: valida antes de restaurar"]
+    restore --> gestao
+```
+
+A [gestão](lib/empresta_comunidade/gestao.rb) coordena o
+[catálogo](lib/empresta_comunidade.rb) e mantém participantes, filas e
+histórico em memória. O JSON só é gravado quando o chamador solicita
+`salvar`; `carregar` valida o arquivo sem reescrevê-lo. As consultas e
+a exportação CSV não alteram o estado.
+
 ## Requisitos e testes
 
 Ruby 3.3, biblioteca padrão (Minitest, CSV, JSON, Date e Tempfile).
