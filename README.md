@@ -151,7 +151,7 @@ Textos do catálogo e dos participantes são convertidos para UTF-8 sem substitu
 O JSON salvo contém dados dos participantes, catálogo, empréstimos, reservas
 e eventos. **Não salve contatos reais em repositórios públicos.** Adicione
 `estado.json` ao `.gitignore` de sua instalação ou armazene-o fora do repositório.
-Falhas de leitura de JSON ou de campos obrigatórios retornam diagnóstico genérico, sem reproduzir o trecho recebido.
+Falhas de leitura de JSON ou de campos obrigatórios retornam diagnóstico genérico, sem reproduzir o trecho recebido. Chaves JSON duplicadas (inclusive em objetos internos ou escritas com escapes Unicode equivalentes) são recusadas antes da restauração, em vez de descartar silenciosamente o primeiro valor.
 A restauração não grava o arquivo original. Salvar substitui o destino: mantenha cópias separadas e evite salvar o mesmo arquivo por dois processos.
 O sistema não implementa autenticação, sincronização multiusuário ou criptografia
 dos arquivos locais. Para produção, planeje controle de acesso, backup e

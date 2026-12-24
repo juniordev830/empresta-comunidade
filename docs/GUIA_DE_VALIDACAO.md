@@ -2,25 +2,32 @@
 
 ## Estado implementado
 
-Biblioteca Ruby para empréstimos entre membros de uma comunidade; não há servidor ou interface.
+Biblioteca Ruby para empréstimos entre membros de uma comunidade; não há servidor ou interface. O escopo inicial abrange cadastro de itens e participantes, empréstimos, devoluções e consulta de atrasos. A gestão inclui reservas, renovações, relatórios e backup JSON local. Rails e PostgreSQL eram propostas iniciais, não dependências desta implementação.
 
 ## Estrutura relevante
 
-`lib/empresta_comunidade.rb`, `test/test_empresta_comunidade.rb`.
+`lib/empresta_comunidade.rb` (catálogo legado), `lib/empresta_comunidade/gestao.rb` (regras, consultas e persistência), `test/test_*.rb` (casos unitários, segurança CSV e exemplo).
 
 ## Como reproduzir verificações
 
-`ruby -Ilib test/test_empresta_comunidade.rb`.
+Ruby 3.3, sem gems de produção adicionais. Na raiz do clone:
+
+```sh
+ruby -Ilib -Itest -e 'Dir["test/test_*.rb"].sort.each { |file| require_relative file }'
+ruby examples/primeiro_emprestimo.rb
+```
+
+O exemplo deve mostrar um atraso, a retirada pela primeira pessoa da fila e um empréstimo ativo após restaurar o backup. O exemplo não modifica arquivos do usuário.
 
 Os exemplos devem usar entradas fictícias. Registrar explicitamente o que foi de fato executado no ambiente e comparar com o CI.
 
 ## Regressão prioritária
 
-Testar entrega e devolução repetida, empréstimo de item indisponível, datas inconsistentes e identificação de registros.
+Testar entrega e devolução repetida, empréstimo de item indisponível, datas inconsistentes e identificação de registros. Conferir também que o backup com chaves JSON duplicadas, inclusive escapes Unicode equivalentes, é recusado sem revelar campos privados ou alterar o arquivo.
 
 ## Próximos limites a resolver
 
-Não utilizar nomes reais de usuários em fixtures; definir política de retenção e de privacidade antes de criar cadastro.
+Não utilizar nomes reais de usuários em fixtures. A biblioteca mantém dados pessoais em JSON local; antes de qualquer implantação compartilhada, definir retenção, controle de acesso e persistência transacional. Não há sincronização de gravações simultâneas por processos.
 
 ## Revisão de contribuição
 
