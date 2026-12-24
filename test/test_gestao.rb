@@ -722,6 +722,32 @@ class GestaoTest < Minitest::Test
     end
   end
 
+  def test_backup_rejects_duplicate_json_keys_without_exposing_contents
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      @gestao.emprestar("livro", "ana")
+      @gestao.reservar("livro", "bia")
+      original = JSON.generate(@gestao.snapshot)
+      variants = [
+        original.sub('"versao":1', '"versao":0,"versao":1'),
+        original.sub('"ativos":', '"ativos":[],"ativos":'),
+        original.sub('"nome":"Ana Silva"', '"nome":"PRIVATE_NAME","nome":"Ana Silva"'),
+        original.sub('"prazo":', '"prazo":"PRIVATE_DATE","pr\\u0061zo":'),
+        original.sub('"filas":{"livro":', '"filas":{"livro":[],"livro":')
+      ]
+      variants.each do |serialized|
+        refute_equal original, serialized
+        File.binwrite(path, serialized)
+        erro = assert_raises(ArgumentError) { EmprestaComunidade::Gestao.carregar(path) }
+        refute_includes erro.message, "PRIVATE_"
+        assert_nil erro.cause
+        assert_equal serialized.b, File.binread(path)
+      end
+      File.binwrite(path, original)
+      assert_equal @gestao.snapshot, EmprestaComunidade::Gestao.carregar(path).snapshot
+    end
+  end
+
   def test_backup_errors_do_not_expose_fictitious_private_contents
     Dir.mktmpdir do |dir|
       path = File.join(dir, "estado.json")

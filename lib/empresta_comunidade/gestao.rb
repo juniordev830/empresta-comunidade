@@ -16,6 +16,17 @@ module EmprestaComunidade
     MAX_DIAS_POR_PERIODO = 90
     CATEGORIAS = %w[livro ferramenta equipamento outro].freeze
 
+    # JSON normally keeps the last occurrence of a member, hiding corruption.
+    # Reject ambiguity before any records are restored, without echoing keys.
+    class BackupObject < Hash
+      def []=(key, value)
+        raise ArgumentError, "chave duplicada no backup", cause: nil if key?(key)
+
+        super
+      end
+    end
+    private_constant :BackupObject
+
     attr_reader :catalogo
 
     def initialize(catalogo: Catalogo.new, hoje: -> { Date.today })
@@ -326,7 +337,7 @@ module EmprestaComunidade
     end
 
     def self.carregar(caminho, hoje: -> { Date.today })
-      dados = JSON.parse(File.read(caminho))
+      dados = JSON.parse(File.read(caminho), object_class: BackupObject)
       raise ArgumentError, "formato de dados inválido" unless dados.is_a?(Hash) && dados["versao"] == 1
       %w[participantes itens ativos historico].each do |chave|
         registros = dados[chave]
