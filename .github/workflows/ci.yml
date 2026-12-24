@@ -28,3 +28,5 @@ jobs:
           ruby -c test/test_csv_security.rb
       - name: Unit and integration tests
         run: ruby -Ilib -Itest -e 'Dir["test/test_*.rb"].sort.each { |file| require_relative file }'
+      - name: Verify internal source candidate
+        run: python3 scripts/test_candidate.py
