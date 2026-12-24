@@ -385,8 +385,9 @@ module EmprestaComunidade
       gestao.instance_variable_set(:@historico, gestao.send(:copia, eventos))
       gestao.instance_variable_set(:@sequencia, eventos.length)
       gestao
-    rescue KeyError, Date::Error, JSON::ParserError, TypeError => e
-      raise ArgumentError, "arquivo de dados inválido: #{e.message}"
+    rescue KeyError, Date::Error, JSON::ParserError, TypeError
+      # Parser and field exceptions can contain excerpts of the original backup.
+      raise ArgumentError, "arquivo de dados inválido: verifique JSON e campos obrigatórios", cause: nil
     end
 
     private

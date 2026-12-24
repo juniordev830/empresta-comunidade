@@ -25,26 +25,29 @@ ferramentas e equipamentos. **Sem servidor, contas externas ou dependências de 
 
 ## Arquitetura e fluxo de dados
 
+<!-- mapa-arquitetura: referencia-2026-12-17 -->
 ```mermaid
 flowchart TD
-    subgraph entry["Uso local em Ruby"]
-        app["Exemplo de empréstimo<br/>examples/primeiro_emprestimo.rb"]
+    subgraph MAPA["Fluxo do projeto"]
+        subgraph entry["Uso local em Ruby"]
+            app("Exemplo de empréstimo<br/>examples/primeiro_emprestimo.rb")
+        end
+        subgraph domain["Regras de empréstimo"]
+            manager("Prazos, reservas e histórico<br/>lib/empresta_comunidade/gestao.rb")
+            catalog("Catálogo e disponibilidade<br/>lib/empresta_comunidade.rb")
+            reports("Consultas e saída CSV<br/>gestao.rb · exportar_csv")
+            manager -->|"coordena itens"| catalog
+            manager -->|"consulta sem alterar"| reports
+        end
+        subgraph persistence["Backup local"]
+            codec("Gravação e restauração validadas<br/>gestao.rb · salvar / carregar")
+            file("Arquivo de backup<br/>JSON no caminho escolhido")
+            codec -->|"grava e lê"| file
+        end
+        app -->|"registra e devolve"| manager
+        app -.->|"salva ou restaura sob pedido"| codec
+        codec -->|"reinstancia estado validado"| manager
     end
-    subgraph domain["Regras de empréstimo"]
-        manager["Prazos, reservas e histórico<br/>lib/empresta_comunidade/gestao.rb"]
-        catalog["Catálogo e disponibilidade<br/>lib/empresta_comunidade.rb"]
-        reports["Consultas e saída CSV<br/>gestao.rb · exportar_csv"]
-        manager -->|coordena itens| catalog
-        manager -->|consulta sem alterar| reports
-    end
-    subgraph persistence["Backup local"]
-        codec["Gravação e restauração validadas<br/>gestao.rb · salvar / carregar"]
-        file["Arquivo de backup<br/>JSON no caminho escolhido"]
-        codec <-->|grava e lê| file
-    end
-    app -->|registra e devolve| manager
-    app -.->|backup explícito| codec
-    codec -->|reinstancia estado validado| manager
 
     classDef driver fill:#DCEBFA,stroke:#54779D,color:#172B41,rx:8px,ry:8px
     classDef rules fill:#DDF0E5,stroke:#51846D,color:#183A2B,rx:8px,ry:8px
@@ -55,6 +58,8 @@ flowchart TD
     style entry fill:#F1F6FD,stroke:#54779D,color:#172B41,rx:12px,ry:12px
     style domain fill:#EFF8F2,stroke:#51846D,color:#183A2B,rx:12px,ry:12px
     style persistence fill:#FFF6ED,stroke:#A37549,color:#462E1B,rx:12px,ry:12px
+    style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642,rx:14,ry:14
+    linkStyle default stroke:#51466e,stroke-width:2px
 ```
 
 A [gestão](lib/empresta_comunidade/gestao.rb) coordena o
@@ -146,6 +151,8 @@ Textos do catálogo e dos participantes são convertidos para UTF-8 sem substitu
 O JSON salvo contém dados dos participantes, catálogo, empréstimos, reservas
 e eventos. **Não salve contatos reais em repositórios públicos.** Adicione
 `estado.json` ao `.gitignore` de sua instalação ou armazene-o fora do repositório.
+Falhas de leitura de JSON ou de campos obrigatórios retornam diagnóstico genérico, sem reproduzir o trecho recebido.
+A restauração não grava o arquivo original. Salvar substitui o destino: mantenha cópias separadas e evite salvar o mesmo arquivo por dois processos.
 O sistema não implementa autenticação, sincronização multiusuário ou criptografia
 dos arquivos locais. Para produção, planeje controle de acesso, backup e
 persistência transacional.
@@ -166,9 +173,7 @@ ativos, em ordem de prazo, e não altera os empréstimos ou o histórico.
 
 ## Evolução e compatibilidade
 
-A API original de `Catalogo` continua utilizável sem `Gestao`. Esta branch
-parte da implementação de prazos já desenvolvida em uma PR anterior, sem alterar
-a `main`. O código de aplicação e os testes estão separados em
+A API original de `Catalogo` continua utilizável sem `Gestao`. O código de aplicação e os testes estão separados em
 `lib/empresta_comunidade/gestao.rb` e `test/test_gestao.rb`.
 
 ## Privacidade e configuração

@@ -722,6 +722,23 @@ class GestaoTest < Minitest::Test
     end
   end
 
+  def test_backup_errors_do_not_expose_fictitious_private_contents
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      @gestao.emprestar("livro", "ana")
+      data = @gestao.snapshot
+      data.fetch("ativos").first["prazo"] = "PRIVATE_DATE"
+      invalid = ['{"notas":"PRIVATE_NOTE",', JSON.generate(data)]
+      invalid.each do |serialized|
+        File.binwrite(path, serialized)
+        error = assert_raises(ArgumentError) { EmprestaComunidade::Gestao.carregar(path) }
+        refute_includes error.message, "PRIVATE_"
+        assert_nil error.cause
+        assert_equal serialized.b, File.binread(path)
+      end
+    end
+  end
+
   def test_queue_summary_shows_which_items_can_be_collected_without_personal_data
     @gestao.emprestar("livro", "ana")
     @gestao.emprestar("camera", "ana")
