@@ -59,6 +59,7 @@ flowchart TD
     style domain fill:#EFF8F2,stroke:#51846D,color:#183A2B,rx:12px,ry:12px
     style persistence fill:#FFF6ED,stroke:#A37549,color:#462E1B,rx:12px,ry:12px
     style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642,rx:14,ry:14
+    linkStyle default stroke:#51466e,stroke-width:2px
 ```
 
 A [gestão](lib/empresta_comunidade/gestao.rb) coordena o
@@ -150,6 +151,8 @@ Textos do catálogo e dos participantes são convertidos para UTF-8 sem substitu
 O JSON salvo contém dados dos participantes, catálogo, empréstimos, reservas
 e eventos. **Não salve contatos reais em repositórios públicos.** Adicione
 `estado.json` ao `.gitignore` de sua instalação ou armazene-o fora do repositório.
+Falhas de leitura de JSON ou de campos obrigatórios retornam diagnóstico genérico, sem reproduzir o trecho recebido.
+A restauração não grava o arquivo original. Salvar substitui o destino: mantenha cópias separadas e evite salvar o mesmo arquivo por dois processos.
 O sistema não implementa autenticação, sincronização multiusuário ou criptografia
 dos arquivos locais. Para produção, planeje controle de acesso, backup e
 persistência transacional.
@@ -170,9 +173,7 @@ ativos, em ordem de prazo, e não altera os empréstimos ou o histórico.
 
 ## Evolução e compatibilidade
 
-A API original de `Catalogo` continua utilizável sem `Gestao`. Esta branch
-parte da implementação de prazos já desenvolvida em uma PR anterior, sem alterar
-a `main`. O código de aplicação e os testes estão separados em
+A API original de `Catalogo` continua utilizável sem `Gestao`. O código de aplicação e os testes estão separados em
 `lib/empresta_comunidade/gestao.rb` e `test/test_gestao.rb`.
 
 ## Privacidade e configuração
