@@ -10,6 +10,7 @@ module EmprestaComunidade
   # Camada de aplicação sobre o catálogo original. Não altera a API de Catalogo.
   # Todos os dados são locais; não há contas, rede nem serviços externos.
   class Gestao
+    MAX_SNAPSHOT_BYTES = 5 * 1024 * 1024
     MAX_EMPRESTIMOS = 3
     MAX_RENOVACOES = 2
     PRAZO_PADRAO = 14
@@ -326,18 +327,67 @@ module EmprestaComunidade
 
     def salvar(caminho)
       caminho = texto_obrigatorio(caminho, "caminho", converter_utf8: false)
-      diretorio = File.dirname(File.expand_path(caminho))
-      Tempfile.create(["empresta-", ".json"], diretorio) do |arquivo|
-        arquivo.write(JSON.pretty_generate(snapshot))
-        arquivo.flush
-        arquivo.fsync
-        File.rename(arquivo.path, caminho)
-      end
-      caminho
+      bytes = JSON.pretty_generate(snapshot)
+      self.class.send(:gravar_snapshot, bytes, caminho, substituir: true)
     end
 
     def self.carregar(caminho, hoje: -> { Date.today })
-      dados = JSON.parse(File.read(caminho), object_class: BackupObject)
+      desserializar(ler_snapshot(caminho), hoje: hoje)
+    end
+
+    # Validate the exact bytes before publishing a separate recovery copy.
+    def self.criar_backup(origem, destino)
+      bytes = ler_snapshot(origem)
+      desserializar(bytes)
+      gravar_snapshot(bytes, destino, substituir: false)
+    end
+
+    def self.ler_snapshot(caminho)
+      mensagem = "indique um arquivo regular de dados, existente e sem link simbólico final"
+      raise ArgumentError, mensagem unless File.lstat(caminho).file?
+      flags = File::RDONLY | File::NONBLOCK
+      flags |= File::NOFOLLOW if File.const_defined?(:NOFOLLOW)
+      File.open(caminho, flags) do |arquivo|
+        raise ArgumentError, mensagem unless arquivo.stat.file?
+        bytes = arquivo.binmode.read(MAX_SNAPSHOT_BYTES + 1) || "".b
+        raise ArgumentError, "arquivo de dados excede 5 MiB" if bytes.bytesize > MAX_SNAPSHOT_BYTES
+
+        bytes
+      end
+    rescue SystemCallError, IOError
+      raise ArgumentError, mensagem, cause: nil
+    end
+    private_class_method :ler_snapshot
+
+    def self.gravar_snapshot(bytes, caminho, substituir:)
+      raise ArgumentError, "arquivo de dados excede 5 MiB" if bytes.bytesize > MAX_SNAPSHOT_BYTES
+
+      diretorio = File.dirname(File.expand_path(caminho))
+      if substituir
+        begin
+          raise ArgumentError, "destino deve ser arquivo regular, sem link simbólico final" unless File.lstat(caminho).file?
+        rescue Errno::ENOENT
+          # New snapshot.
+        end
+      end
+      Tempfile.create(["empresta-", ".json"], diretorio) do |arquivo|
+        arquivo.binmode.write(bytes)
+        arquivo.flush
+        arquivo.fsync
+        if substituir
+          File.rename(arquivo.path, caminho)
+        else
+          File.link(arquivo.path, caminho)
+        end
+      end
+      caminho
+    rescue SystemCallError, IOError
+      raise ArgumentError, "não foi possível gravar os dados: confira destino e permissões", cause: nil
+    end
+    private_class_method :gravar_snapshot
+
+    def self.desserializar(bytes, hoje: -> { Date.today })
+      dados = JSON.parse(bytes, object_class: BackupObject)
       raise ArgumentError, "formato de dados inválido" unless dados.is_a?(Hash) && dados["versao"] == 1
       %w[participantes itens ativos historico].each do |chave|
         registros = dados[chave]
@@ -400,6 +450,8 @@ module EmprestaComunidade
       # Parser and field exceptions can contain excerpts of the original backup.
       raise ArgumentError, "arquivo de dados inválido: verifique JSON e campos obrigatórios", cause: nil
     end
+
+    private_class_method :desserializar
 
     private
 

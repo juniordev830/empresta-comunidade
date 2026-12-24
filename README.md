@@ -40,7 +40,7 @@ flowchart TD
             manager -->|"consulta sem alterar"| reports
         end
         subgraph persistence["Backup local"]
-            codec("Gravação e restauração validadas<br/>gestao.rb · salvar / carregar")
+            codec("Gravação e restauração validadas<br/>gestao.rb · salvar / carregar / criar_backup")
             file("Arquivo de backup<br/>JSON no caminho escolhido")
             codec -->|"grava e lê"| file
         end
@@ -152,7 +152,7 @@ O JSON salvo contém dados dos participantes, catálogo, empréstimos, reservas
 e eventos. **Não salve contatos reais em repositórios públicos.** Adicione
 `estado.json` ao `.gitignore` de sua instalação ou armazene-o fora do repositório.
 Falhas de leitura de JSON ou de campos obrigatórios retornam diagnóstico genérico, sem reproduzir o trecho recebido. Chaves JSON duplicadas (inclusive em objetos internos ou escritas com escapes Unicode equivalentes) são recusadas antes da restauração, em vez de descartar silenciosamente o primeiro valor.
-A restauração não grava o arquivo original. Salvar substitui o destino: mantenha cópias separadas e evite salvar o mesmo arquivo por dois processos.
+A restauração não grava o arquivo original. Salvar substitui o destino regular: mantenha cópias separadas e evite salvar o mesmo arquivo por dois processos. O método `Gestao.criar_backup(origem, destino)` valida os bytes e publica uma cópia exclusiva sem sobrescrever a origem ou um destino existente. Snapshots novos e leituras têm limite de 5 MiB; links simbólicos finais e arquivos não regulares são recusados.
 O sistema não implementa autenticação, sincronização multiusuário ou criptografia
 dos arquivos locais. Para produção, planeje controle de acesso, backup e
 persistência transacional.
@@ -199,3 +199,7 @@ Como impediria que o mesmo exemplar aparecesse emprestado a duas pessoas? O [gui
 Mantido por [João Junior](https://github.com/juniordev830).
 
 Para revisar eventos de um período, use `gestao.historico(de: Date.new(2026, 11, 8), ate: Date.new(2026, 11, 15))`. Os limites são inclusivos e opcionais. Quando houver limite, eventos sem data válida não entram no resultado. Pode combinar com tipo, item ou participante; a consulta preserva a ordem e não altera o histórico.
+
+## Candidato interno versionado
+
+Veja o [guia do candidato 0.1.1](docs/CANDIDATO.md) para gerar o ZIP reproduzível, testar o consumidor extraído, medir desempenho e recuperar dados. A licença autoral permanece pendente.
