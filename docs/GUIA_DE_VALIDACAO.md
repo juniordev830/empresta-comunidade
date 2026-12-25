@@ -10,11 +10,12 @@ Biblioteca Ruby para empréstimos entre membros de uma comunidade; não há serv
 
 ## Como reproduzir verificações
 
-Ruby 3.3, sem gems de produção adicionais. Na raiz do clone:
+Ruby 3.3, sem gems de produção adicionais; Python 3 para verificar o pacote de fontes. Na raiz do clone:
 
 ```sh
 ruby -Ilib -Itest -e 'Dir["test/test_*.rb"].sort.each { |file| require_relative file }'
 ruby examples/primeiro_emprestimo.rb
+python3 scripts/test_candidate.py
 ```
 
 O exemplo deve mostrar um atraso, a retirada pela primeira pessoa da fila e um empréstimo ativo após restaurar o backup. O exemplo não modifica arquivos do usuário.
@@ -24,6 +25,12 @@ Os exemplos devem usar entradas fictícias. Registrar explicitamente o que foi d
 ## Regressão prioritária
 
 Testar entrega e devolução repetida, empréstimo de item indisponível, datas inconsistentes e identificação de registros. Conferir também que o backup com chaves JSON duplicadas, inclusive escapes Unicode equivalentes, é recusado sem revelar campos privados ou alterar o arquivo.
+O salvamento diante de hard links deve falhar sem separar os aliases e sem
+deixar temporários, inclusive se um link surgir durante a preparação. A cópia
+de recuperação deve manter bytes exatos e inode independente. O teste do
+pacote confirma duas gerações idênticas, reconstrução e regressões na
+extração, permissões POSIX privadas desde a criação e rejeição de fontes
+com hard links, sem modificar a origem.
 
 ## Próximos limites a resolver
 

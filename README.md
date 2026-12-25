@@ -40,7 +40,7 @@ flowchart TD
             manager -->|"consulta sem alterar"| reports
         end
         subgraph persistence["Backup local"]
-            codec("Gravação e restauração validadas<br/>gestao.rb · salvar / carregar / criar_backup")
+            codec("Gravação validada, recusa aliases<br/>gestao.rb · salvar / carregar / criar_backup")
             file("Arquivo de backup<br/>JSON no caminho escolhido")
             codec -->|"grava e lê"| file
         end
@@ -152,7 +152,16 @@ O JSON salvo contém dados dos participantes, catálogo, empréstimos, reservas
 e eventos. **Não salve contatos reais em repositórios públicos.** Adicione
 `estado.json` ao `.gitignore` de sua instalação ou armazene-o fora do repositório.
 Falhas de leitura de JSON ou de campos obrigatórios retornam diagnóstico genérico, sem reproduzir o trecho recebido. Chaves JSON duplicadas (inclusive em objetos internos ou escritas com escapes Unicode equivalentes) são recusadas antes da restauração, em vez de descartar silenciosamente o primeiro valor.
-A restauração não grava o arquivo original. Salvar substitui o destino regular: mantenha cópias separadas e evite salvar o mesmo arquivo por dois processos. O método `Gestao.criar_backup(origem, destino)` valida os bytes e publica uma cópia exclusiva sem sobrescrever a origem ou um destino existente. Snapshots novos e leituras têm limite de 5 MiB; links simbólicos finais e arquivos não regulares são recusados.
+A restauração não grava o arquivo original. Salvar substitui o destino regular
+com um único link físico. Um destino com dois ou mais hard links é recusado
+para evitar que a substituição deixe outro nome apontando para dados antigos.
+Leitura e backup independente desses arquivos continuam possíveis. Mantenha
+cópias separadas e evite salvar o mesmo arquivo por dois processos.
+O método `Gestao.criar_backup(origem, destino)` valida os bytes e publica uma
+cópia exclusiva sem sobrescrever a origem ou um destino existente. Snapshots
+novos e leituras têm limite de 5 MiB; links simbólicos finais e arquivos não
+regulares são recusados. Use diretórios confiáveis: a checagem de links não
+é atômica com a substituição e não protege contra alterações adversariais.
 O sistema não implementa autenticação, sincronização multiusuário ou criptografia
 dos arquivos locais. Para produção, planeje controle de acesso, backup e
 persistência transacional.

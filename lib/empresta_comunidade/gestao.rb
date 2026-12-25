@@ -363,18 +363,15 @@ module EmprestaComunidade
       raise ArgumentError, "arquivo de dados excede 5 MiB" if bytes.bytesize > MAX_SNAPSHOT_BYTES
 
       diretorio = File.dirname(File.expand_path(caminho))
-      if substituir
-        begin
-          raise ArgumentError, "destino deve ser arquivo regular, sem link simbólico final" unless File.lstat(caminho).file?
-        rescue Errno::ENOENT
-          # New snapshot.
-        end
-      end
+      verificar_destino_snapshot(caminho) if substituir
       Tempfile.create(["empresta-", ".json"], diretorio) do |arquivo|
         arquivo.binmode.write(bytes)
         arquivo.flush
         arquivo.fsync
         if substituir
+          # A substituição de apenas um dos nomes do mesmo inode deixa
+          # os outros nomes com os dados antigos. Confira antes de publicar.
+          verificar_destino_snapshot(caminho)
           File.rename(arquivo.path, caminho)
         else
           File.link(arquivo.path, caminho)
@@ -385,6 +382,15 @@ module EmprestaComunidade
       raise ArgumentError, "não foi possível gravar os dados: confira destino e permissões", cause: nil
     end
     private_class_method :gravar_snapshot
+
+    def self.verificar_destino_snapshot(caminho)
+      estado = File.lstat(caminho)
+      raise ArgumentError, "destino deve ser arquivo regular, sem link simbólico final" unless estado.file?
+      raise ArgumentError, "destino possui links físicos; use uma cópia independente" unless estado.nlink == 1
+    rescue Errno::ENOENT
+      # New snapshot.
+    end
+    private_class_method :verificar_destino_snapshot
 
     def self.desserializar(bytes, hoje: -> { Date.today })
       dados = JSON.parse(bytes, object_class: BackupObject)

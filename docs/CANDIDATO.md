@@ -12,10 +12,14 @@ python3 scripts/package_candidate.py empresta-comunidade-0.1.1.zip
 python3 scripts/test_candidate.py
 ```
 
-O destino deve ser novo. O ZIP usa lista explícita de fontes e documentação,
-metadados fixos e manifesto SHA-256. O teste gera dois ZIPs idênticos, verifica
-os hashes e executa um consumidor real em uma extração limpa. O consumidor
-também mede salvar, carregar e fazer backup de 100, 1.000 e 3.000 empréstimos
+O destino deve ser novo. O ZIP usa lista explícita de fontes, documentação,
+testes e scripts de empacotamento, metadados fixos e manifesto SHA-256. O
+arquivo é criado exclusivamente (0600 ou mais restrito em POSIX). Os
+arquivos fonte devem ser regulares, sem links simbólicos ou múltiplos links
+físicos. A proteção por ACL no Windows depende do ambiente consumidor.
+O teste gera dois ZIPs idênticos, verifica os hashes, reconstrói o pacote
+a partir da extração limpa e executa a suíte completa e um consumidor real.
+O consumidor também mede salvar, carregar e fazer backup de 100, 1.000 e 3.000 empréstimos
 fictícios (cinco amostras após aquecimento, sem incluir cadastro no tempo
 medido). Não é uma garantia de desempenho em produção.
 
@@ -32,7 +36,11 @@ antes de migrar para esta versão.
 Novos arquivos usam Tempfile privado e sincronizado antes de publicação.
 Use pastas locais confiáveis, com permissões já verificadas; não confie em
 diretórios ancestrais hostis. Links simbólicos finais e objetos não regulares
-são recusados; erros de I/O não expõem caminho. Não há criptografia,
+são recusados; o salvamento rejeita destinos com múltiplos links físicos antes
+de preparar o temporário e de publicar. Isso evita divergência entre nomes
+estáveis que referenciam o mesmo snapshot; a checagem não é atômica com
+a substituição. Leitura e backup de arquivos com links físicos permanecem
+disponíveis para recuperação. Erros de I/O não expõem caminho. Não há criptografia,
 serialização entre processos, ACL Windows garantida, nem garantia de
 persistência do diretório diante de falhas de energia. Proteja também
 relatórios CSV e cópias antigas.
