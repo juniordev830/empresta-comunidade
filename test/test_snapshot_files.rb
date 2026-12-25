@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
+require "minitest/mock"
 require "tmpdir"
 require_relative "../lib/empresta_comunidade/gestao"
 
@@ -19,6 +20,63 @@ class SnapshotFilesTest < Minitest::Test
       assert_raises(ArgumentError) { gestao.salvar(link) }
       assert_equal before, File.binread(source)
       assert File.symlink?(link)
+    end
+  end
+
+  def test_hard_link_cannot_leave_diverging_snapshot_names
+    Dir.mktmpdir do |dir|
+      source = File.join(dir, "estado.json")
+      link = File.join(dir, "alias.json")
+      copy = File.join(dir, "backup.json")
+      gestao = Gestao.new
+      gestao.cadastrar_participante("p", "Pessoa fictícia", contato: "contato@example.test")
+      gestao.salvar(source)
+      File.link(source, link)
+      before = File.binread(source)
+
+      gestao.cadastrar_item("i", "Item fictício")
+      [source, link].each do |path|
+        error = assert_raises(ArgumentError) { gestao.salvar(path) }
+        assert_match(/links físicos/, error.message)
+        assert_equal before, File.binread(source)
+        assert_equal before, File.binread(link)
+        assert_equal File.stat(source).ino, File.stat(link).ino
+      end
+      assert_empty Dir.glob(File.join(dir, "empresta-*"))
+      assert_equal copy, Gestao.criar_backup(link, copy)
+      assert_equal before, File.binread(copy)
+      refute_equal File.stat(source).ino, File.stat(copy).ino
+      assert_equal Gestao.carregar(source).snapshot, Gestao.carregar(copy).snapshot
+
+      File.unlink(link)
+      assert_equal source, gestao.salvar(source)
+      assert_equal gestao.snapshot, Gestao.carregar(source).snapshot
+      assert_equal before, File.binread(copy)
+    end
+  end
+
+  def test_hard_link_created_while_preparing_snapshot_is_refused
+    Dir.mktmpdir do |dir|
+      source = File.join(dir, "estado.json")
+      link = File.join(dir, "alias.json")
+      gestao = Gestao.new
+      gestao.salvar(source)
+      before = File.binread(source)
+      gestao.cadastrar_item("i", "Item fictício")
+
+      create = Tempfile.method(:create)
+      with_alias = lambda do |*args, &block|
+        File.link(source, link)
+        create.call(*args, &block)
+      end
+      Tempfile.stub(:create, with_alias) do
+        error = assert_raises(ArgumentError) { gestao.salvar(source) }
+        assert_match(/links físicos/, error.message)
+      end
+      assert_equal before, File.binread(source)
+      assert_equal before, File.binread(link)
+      assert_equal File.stat(source).ino, File.stat(link).ino
+      assert_empty Dir.glob(File.join(dir, "empresta-*"))
     end
   end
 
