@@ -40,7 +40,7 @@ flowchart TD
             manager -->|"consulta sem alterar"| reports
         end
         subgraph persistence["Backup local"]
-            codec("JSON UTF-8 validado, recusa aliases<br/>gestao.rb · salvar / carregar / criar_backup")
+            codec("JSON UTF-8 validado, detecta alterações no destino<br/>gestao.rb · salvar / carregar / criar_backup")
             file("Arquivo de backup<br/>JSON no caminho escolhido")
             codec -->|"grava e lê"| file
         end
@@ -164,8 +164,14 @@ Falhas de leitura de JSON ou de campos obrigatórios retornam diagnóstico gené
 A restauração não grava o arquivo original. Salvar substitui o destino regular
 com um único link físico. Um destino com dois ou mais hard links é recusado
 para evitar que a substituição deixe outro nome apontando para dados antigos.
-Leitura e backup independente desses arquivos continuam possíveis. Mantenha
-cópias separadas e evite salvar o mesmo arquivo por dois processos.
+Leitura e backup independente desses arquivos continuam possíveis.
+Durante a preparação do temporário, salvar compara novamente a identidade e
+os metadados do destino (dispositivo, inode, tamanho, mtime e ctime). Se o
+arquivo tiver sido modificado, substituído, criado ou removido, a gravação
+é recusada quando a mudança é detectada. Não há trava entre processos,
+detecção de estado carregado anteriormente já desatualizado nem garantia
+entre a última checagem e a troca final. Mantenha cópias separadas e evite
+salvar o mesmo arquivo por dois processos.
 O método `Gestao.criar_backup(origem, destino)` valida os bytes e publica uma
 cópia exclusiva sem sobrescrever a origem ou um destino existente. Snapshots
 novos e leituras têm limite de 5 MiB; links simbólicos finais e arquivos não

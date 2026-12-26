@@ -80,6 +80,47 @@ class SnapshotFilesTest < Minitest::Test
     end
   end
 
+  def test_detects_changed_or_created_destination_during_snapshot_write
+    Dir.mktmpdir do |dir|
+      gestao = Gestao.new
+      gestao.cadastrar_item("i", "Item fictício")
+      concorrente = Gestao.new
+      concorrente.cadastrar_participante("p", "Pessoa fictícia")
+      bytes = JSON.pretty_generate(concorrente.snapshot)
+      %i[alterado substituido criado removido].each do |cenario|
+        source = File.join(dir, "#{cenario}.json")
+        gestao.salvar(source) unless cenario == :criado
+        create = Tempfile.method(:create)
+        alteracao = lambda do |*args, &block|
+          case cenario
+          when :substituido
+            replacement = File.join(dir, "replacement.json")
+            File.binwrite(replacement, bytes)
+            File.rename(replacement, source)
+          when :removido
+            File.unlink(source)
+          else
+            File.binwrite(source, bytes)
+          end
+          create.call(*args, &block)
+        end
+
+        Tempfile.stub(:create, alteracao) do
+          error = assert_raises(ArgumentError) { gestao.salvar(source) }
+          assert_match(/destino alterado/, error.message)
+          refute_includes error.message, source
+        end
+        if cenario == :removido
+          refute File.exist?(source)
+        else
+          assert_equal bytes.b, File.binread(source)
+          assert_equal concorrente.snapshot, Gestao.carregar(source).snapshot
+        end
+        assert_empty Dir.glob(File.join(dir, "empresta-*"))
+      end
+    end
+  end
+
   def test_snapshot_bound_and_private_error
     Dir.mktmpdir do |dir|
       path = File.join(dir, "PRIVATE_FIXTURE.json")
