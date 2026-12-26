@@ -371,7 +371,7 @@ module EmprestaComunidade
       raise ArgumentError, "arquivo de dados excede 5 MiB" if bytes.bytesize > MAX_SNAPSHOT_BYTES
 
       diretorio = File.dirname(File.expand_path(caminho))
-      verificar_destino_snapshot(caminho) if substituir
+      estado_anterior = verificar_destino_snapshot(caminho) if substituir
       Tempfile.create(["empresta-", ".json"], diretorio) do |arquivo|
         arquivo.binmode.write(bytes)
         arquivo.flush
@@ -379,7 +379,10 @@ module EmprestaComunidade
         if substituir
           # A substituição de apenas um dos nomes do mesmo inode deixa
           # os outros nomes com os dados antigos. Confira antes de publicar.
-          verificar_destino_snapshot(caminho)
+          estado_atual = verificar_destino_snapshot(caminho)
+          unless estado_atual == estado_anterior
+            raise ArgumentError, "destino alterado durante a gravação; dados preservados", cause: nil
+          end
           File.rename(arquivo.path, caminho)
         else
           File.link(arquivo.path, caminho)
@@ -395,8 +398,10 @@ module EmprestaComunidade
       estado = File.lstat(caminho)
       raise ArgumentError, "destino deve ser arquivo regular, sem link simbólico final" unless estado.file?
       raise ArgumentError, "destino possui links físicos; use uma cópia independente" unless estado.nlink == 1
+
+      [estado.dev, estado.ino, estado.size, estado.mtime, estado.ctime]
     rescue Errno::ENOENT
-      # New snapshot.
+      nil # New snapshot.
     end
     private_class_method :verificar_destino_snapshot
 
