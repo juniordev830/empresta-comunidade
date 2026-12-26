@@ -301,8 +301,15 @@ module EmprestaComunidade
       }
     end
 
-    def exportar_csv(atrasados_em: nil)
-      emprestimos = atrasados_em.nil? ? emprestimos_ativos : atrasados(data: atrasados_em)
+    def exportar_csv(atrasados_em: nil, de: nil, ate: nil)
+      emprestimos = if !de.nil? || !ate.nil?
+                      raise ArgumentError, "combine de e ate, sem atrasados_em" if de.nil? || ate.nil? || !atrasados_em.nil?
+                      vencendo(de: de, ate: ate)
+                    elsif !atrasados_em.nil?
+                      atrasados(data: atrasados_em)
+                    else
+                      emprestimos_ativos
+                    end
       CSV.generate(headers: true) do |csv|
         csv << %w[item_id nome categoria participante_id retirada prazo renovacoes]
         emprestimos.each do |loan|
