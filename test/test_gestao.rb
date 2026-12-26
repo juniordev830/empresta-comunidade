@@ -189,6 +189,28 @@ class GestaoTest < Minitest::Test
     assert_raises(ArgumentError) { @gestao.pesquisar(termo: 3) }
   end
 
+  def test_explicit_invalid_category_does_not_expand_search
+    antes = @gestao.snapshot
+    assert_raises(ArgumentError) { @gestao.pesquisar(categoria: false) }
+    assert_equal antes, @gestao.snapshot
+  end
+
+  def test_explicit_invalid_history_filters_never_expand_queries
+    @gestao.emprestar("livro", "ana")
+    @gestao.emprestar("camera", "bia")
+    antes = @gestao.snapshot
+
+    %i[tipo item_id participante_id].each do |campo|
+      [false, 0, " ", "\u0000"].each do |valor|
+        assert_raises(ArgumentError) { @gestao.historico(**{ campo => valor }) }
+      end
+    end
+    assert_equal antes.fetch("historico"), @gestao.historico(tipo: nil, item_id: nil, participante_id: nil)
+    assert_empty @gestao.historico(tipo: "desconhecido")
+    assert_empty @gestao.historico(item_id: "desconhecido")
+    assert_equal antes, @gestao.snapshot
+  end
+
   def test_lending_sets_due_date_and_marks_item_unavailable
     loan = @gestao.emprestar("livro", "ana")
     assert_equal "ana", loan["participante_id"]

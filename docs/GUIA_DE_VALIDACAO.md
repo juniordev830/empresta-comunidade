@@ -42,3 +42,5 @@ Não utilizar nomes reais de usuários em fixtures. A biblioteca mantém dados p
 - [ ] Cenários de entrada, saída e erro estão documentados.
 - [ ] Nada de dados pessoais, credenciais ou arquivos gerados versionados.
 - [ ] PR separado antes de alterar a principal.
+
+Filtros explícitos: rejeitar categoria falsa e tipo/item/participante inválidos no histórico, sem ampliar a consulta nem modificar dados. Omitir filtros com nil continua permitindo a listagem geral.

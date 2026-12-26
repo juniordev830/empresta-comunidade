@@ -141,6 +141,8 @@ recarregar o JSON. As consultas
 retornam cópias dos registros, inclusive dos identificadores da fila de espera.
 Editar a lista retornada não muda sua ordem nem altera o próximo empréstimo.
 
+Filtros de categoria e histórico explicitamente inválidos não são tratados como ausência de filtro: apenas `nil` omite o filtro. Tipos e identificadores do histórico devem ser textos não vazios, com até 200 caracteres, e são consultados sem espaços nas pontas. Valores válidos desconhecidos continuam sem resultados.
+
 As consultas de empréstimos por participante e de fila de espera ignoram
 espaços nas pontas do ID, como o cadastro. O ID continua distinguindo
 maiúsculas de minúsculas. Veja os

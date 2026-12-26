@@ -79,7 +79,7 @@ module EmprestaComunidade
     end
 
     def pesquisar(termo: nil, categoria: nil, disponivel: nil)
-      if categoria
+      unless categoria.nil?
         categoria = texto_obrigatorio(categoria, "categoria").downcase
         raise ArgumentError, "categoria inválida" unless CATEGORIAS.include?(categoria)
       end
@@ -272,8 +272,9 @@ module EmprestaComunidade
       de = data_valida(de) unless de.nil?
       ate = data_valida(ate) unless ate.nil?
       raise ArgumentError, "intervalo fora de ordem" if de && ate && de > ate
-      item_id = item_id.strip if item_id.is_a?(String)
-      participante_id = participante_id.strip if participante_id.is_a?(String)
+      tipo = texto_obrigatorio(tipo, "tipo") unless tipo.nil?
+      item_id = texto_obrigatorio(item_id, "item") unless item_id.nil?
+      participante_id = texto_obrigatorio(participante_id, "participante") unless participante_id.nil?
       eventos = @historico
       eventos = eventos.select { |e| e.fetch("tipo") == tipo } if tipo
       eventos = eventos.select { |e| e["item_id"] == item_id } if item_id
