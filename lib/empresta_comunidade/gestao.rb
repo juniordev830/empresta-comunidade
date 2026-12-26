@@ -393,7 +393,13 @@ module EmprestaComunidade
     private_class_method :verificar_destino_snapshot
 
     def self.desserializar(bytes, hoje: -> { Date.today })
-      dados = JSON.parse(bytes, object_class: BackupObject)
+      texto = bytes.dup.force_encoding(Encoding::UTF_8)
+      raise ArgumentError, "arquivo de dados deve conter UTF-8 válido", cause: nil unless texto.valid_encoding?
+
+      dados = JSON.parse(texto, object_class: BackupObject)
+      # JSON escapes can produce lone surrogates even when the source bytes
+      # are valid UTF-8. Check decoded keys and values before restoring records.
+      raise ArgumentError, "arquivo de dados deve conter UTF-8 válido", cause: nil unless utf8_valido?(dados)
       raise ArgumentError, "formato de dados inválido" unless dados.is_a?(Hash) && dados["versao"] == 1
       %w[participantes itens ativos historico].each do |chave|
         registros = dados[chave]
@@ -456,6 +462,16 @@ module EmprestaComunidade
       # Parser and field exceptions can contain excerpts of the original backup.
       raise ArgumentError, "arquivo de dados inválido: verifique JSON e campos obrigatórios", cause: nil
     end
+
+    def self.utf8_valido?(valor)
+      case valor
+      when String then valor.valid_encoding?
+      when Array then valor.all? { |elemento| utf8_valido?(elemento) }
+      when Hash then valor.all? { |chave, elemento| utf8_valido?(chave) && utf8_valido?(elemento) }
+      else true
+      end
+    end
+    private_class_method :utf8_valido?
 
     private_class_method :desserializar
 

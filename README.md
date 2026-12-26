@@ -40,7 +40,7 @@ flowchart TD
             manager -->|"consulta sem alterar"| reports
         end
         subgraph persistence["Backup local"]
-            codec("Gravação validada, recusa aliases<br/>gestao.rb · salvar / carregar / criar_backup")
+            codec("JSON UTF-8 validado, recusa aliases<br/>gestao.rb · salvar / carregar / criar_backup")
             file("Arquivo de backup<br/>JSON no caminho escolhido")
             codec -->|"grava e lê"| file
         end
@@ -151,7 +151,7 @@ Textos do catálogo e dos participantes são convertidos para UTF-8 sem substitu
 O JSON salvo contém dados dos participantes, catálogo, empréstimos, reservas
 e eventos. **Não salve contatos reais em repositórios públicos.** Adicione
 `estado.json` ao `.gitignore` de sua instalação ou armazene-o fora do repositório.
-Falhas de leitura de JSON ou de campos obrigatórios retornam diagnóstico genérico, sem reproduzir o trecho recebido. Chaves JSON duplicadas (inclusive em objetos internos ou escritas com escapes Unicode equivalentes) são recusadas antes da restauração, em vez de descartar silenciosamente o primeiro valor.
+Falhas de leitura de JSON ou de campos obrigatórios retornam diagnóstico genérico, sem reproduzir o trecho recebido. Bytes UTF-8 inválidos e caracteres Unicode inválidos resultantes de escapes JSON (inclusive substitutos isolados nos eventos) são recusados sem publicar uma cópia; o arquivo original permanece intacto. Chaves JSON duplicadas (inclusive em objetos internos ou escritas com escapes Unicode equivalentes) são recusadas antes da restauração, em vez de descartar silenciosamente o primeiro valor.
 A restauração não grava o arquivo original. Salvar substitui o destino regular
 com um único link físico. Um destino com dois ou mais hard links é recusado
 para evitar que a substituição deixe outro nome apontando para dados antigos.
