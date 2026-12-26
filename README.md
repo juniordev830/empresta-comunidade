@@ -35,7 +35,7 @@ flowchart TD
         subgraph domain["Regras de empréstimo"]
             manager("Prazos, reservas e histórico<br/>lib/empresta_comunidade/gestao.rb")
             catalog("Catálogo e disponibilidade<br/>lib/empresta_comunidade.rb")
-            reports("Consultas e saída CSV<br/>gestao.rb · exportar_csv")
+            reports("Consultas e CSV por vencimento<br/>gestao.rb · exportar_csv")
             manager -->|"coordena itens"| catalog
             manager -->|"consulta sem alterar"| reports
         end
@@ -110,6 +110,13 @@ use `gestao.exportar_csv(atrasados_em: Date.new(2026, 11, 16))`.
 O vencimento no próprio dia não conta como atraso. A opção preserva as
 colunas, a ordem por prazo e ID e a proteção de células, sem mudar o estado.
 Sem resultados, a exportação contém apenas o cabeçalho.
+
+Para preparar um relatório de devoluções previstas em um período, use
+`gestao.exportar_csv(de: Date.new(2026, 11, 16), ate: Date.new(2026, 11, 30))`.
+O intervalo é inclusivo e seleciona os prazos dos empréstimos ainda ativos,
+na mesma ordem de `vencendo`. Informe as duas datas, sem combinar com
+`atrasados_em`. Um intervalo inválido é recusado antes de gerar a saída;
+a exportação geral e a proteção de fórmulas permanecem inalteradas.
 
 Guarde relatórios de empréstimos em local privado, pois os dados podem indicar
 quem está com cada item.

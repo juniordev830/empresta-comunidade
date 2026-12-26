@@ -60,6 +60,39 @@ class CsvSecurityTest < Minitest::Test
     assert_equal "2026-11-25", row["prazo"]
   end
 
+  def test_csv_selects_only_due_dates_in_inclusive_interval
+    @app.cadastrar_item("antes", "Antes")
+    @app.cadastrar_item("=inicio", "=Início")
+    @app.cadastrar_item("fim", "Fim")
+    @app.cadastrar_item("depois", "Depois")
+    @app.emprestar("antes", "@planilha", dias: 1)
+    @app.emprestar("=inicio", "@planilha", dias: 2)
+    @app.emprestar("fim", "pessoa-normal", dias: 4)
+    @app.emprestar("depois", "pessoa-normal", dias: 5)
+    before = @app.snapshot
+    complete = @app.exportar_csv
+    rows = CSV.parse(@app.exportar_csv(de: TODAY + 2, ate: TODAY + 4), headers: true)
+    assert_equal ["'=inicio", "fim"], rows.map { |row| row["item_id"] }
+    assert_equal "'=Início", rows.first["nome"]
+    assert_equal "'@planilha", rows.first["participante_id"]
+    assert_equal CSV.parse(complete, headers: true).headers, rows.headers
+    assert_empty CSV.parse(@app.exportar_csv(de: TODAY + 6, ate: TODAY + 6), headers: true)
+    assert_equal before, @app.snapshot
+    assert_equal complete, @app.exportar_csv
+  end
+
+  def test_csv_rejects_partial_invalid_or_conflicting_date_filters
+    before = @app.snapshot
+    [
+      { de: TODAY }, { ate: TODAY }, { de: false, ate: TODAY },
+      { de: TODAY, ate: TODAY - 1 }, { de: TODAY.iso8601, ate: TODAY },
+      { de: TODAY, ate: TODAY, atrasados_em: TODAY }
+    ].each do |filters|
+      assert_raises(ArgumentError) { @app.exportar_csv(**filters) }
+    end
+    assert_equal before, @app.snapshot
+  end
+
   def test_empty_csv_retains_header
     table = CSV.parse(@app.exportar_csv, headers: true)
     assert_empty table

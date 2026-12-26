@@ -44,3 +44,5 @@ Não utilizar nomes reais de usuários em fixtures. A biblioteca mantém dados p
 - [ ] PR separado antes de alterar a principal.
 
 Filtros explícitos: rejeitar categoria falsa e tipo/item/participante inválidos no histórico, sem ampliar a consulta nem modificar dados. Omitir filtros com nil continua permitindo a listagem geral.
+
+CSV por período: conferir limites inclusivos, cabeçalho vazio, proteção de células, recusa de datas ausentes/inválidas/invertidas ou filtros contraditórios e preservação do snapshot.
