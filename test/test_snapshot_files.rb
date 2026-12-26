@@ -107,6 +107,33 @@ class SnapshotFilesTest < Minitest::Test
     end
   end
 
+  def test_invalid_utf8_and_lone_surrogate_do_not_escape_or_publish_backup
+    Dir.mktmpdir do |dir|
+      source = File.join(dir, "estado.json")
+      copy = File.join(dir, "backup.json")
+      gestao = Gestao.new
+      gestao.cadastrar_participante("p", "Pessoa fictícia 😀")
+      gestao.salvar(source)
+      valid = File.binread(source)
+      assert_equal gestao.snapshot, Gestao.carregar(source).snapshot
+
+      invalid_values = ["PRIVATE_FIXTURE\xFF".b, 'PRIVATE_FIXTURE\\uDC00'.b]
+      invalid_values.each do |invalid|
+        malformed = valid.sub("participante_cadastrado", invalid)
+        File.binwrite(source, malformed)
+        [-> { Gestao.carregar(source) }, -> { Gestao.criar_backup(source, copy) }].each do |operation|
+          error = assert_raises(ArgumentError, &operation)
+          assert_match(/UTF-8/, error.message)
+          refute_includes error.message, "PRIVATE_FIXTURE"
+          assert_nil error.cause
+        end
+        assert_equal malformed, File.binread(source)
+        refute File.exist?(copy)
+      end
+      assert_empty Dir.glob(File.join(dir, "empresta-*"))
+    end
+  end
+
   def test_fifo_is_not_opened
     Dir.mktmpdir do |dir|
       path = File.join(dir, "pipe")
