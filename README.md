@@ -40,7 +40,7 @@ flowchart TD
             manager -->|"consulta sem alterar"| reports
         end
         subgraph persistence["Backup local"]
-            codec("JSON UTF-8 validado, detecta alterações no destino<br/>gestao.rb · salvar / carregar / criar_backup")
+            codec("JSON UTF-8 validado, verifica origem e destino<br/>gestao.rb · salvar / carregar / criar_backup")
             file("Arquivo de backup<br/>JSON no caminho escolhido")
             codec -->|"grava e lê"| file
         end
@@ -164,7 +164,7 @@ Falhas de leitura de JSON ou de campos obrigatórios retornam diagnóstico gené
 A restauração não grava o arquivo original. Salvar substitui o destino regular
 com um único link físico. Um destino com dois ou mais hard links é recusado
 para evitar que a substituição deixe outro nome apontando para dados antigos.
-Leitura e backup independente desses arquivos continuam possíveis.
+Leitura e backup independente desses arquivos continuam possíveis. Ambos comparam identidade e metadados da origem antes da abertura, no descritor antes/depois da leitura e no caminho final; recusam alterações detectadas antes de restaurar ou publicar uma cópia. Não garantem snapshot atômico contra escritores externos.
 Durante a preparação do temporário, salvar compara novamente a identidade e
 os metadados do destino (dispositivo, inode, tamanho, mtime e ctime). Se o
 arquivo tiver sido modificado, substituído, criado ou removido, a gravação
