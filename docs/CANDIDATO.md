@@ -16,7 +16,14 @@ O destino deve ser novo. O ZIP usa lista explícita de fontes, documentação,
 testes e scripts de empacotamento, metadados fixos e manifesto SHA-256. O
 arquivo é criado exclusivamente (0600 ou mais restrito em POSIX). Os
 arquivos fonte devem ser regulares, sem links simbólicos ou múltiplos links
-físicos. A proteção por ACL no Windows depende do ambiente consumidor.
+físicos. Cada fonte tem limite de 5 MiB, inclusive durante a leitura.
+Antes de criar o ZIP, o coletor compara identidade, modo, número de links,
+tamanho, mtime e ctime no caminho e no descritor, e verifica novamente
+todas as fontes já coletadas. Alterações detectadas cancelam a criação
+do pacote; isso reduz o risco de misturar revisões durante uma edição,
+mas não equivale a um snapshot atômico. Use um checkout estável, sem
+editores ou processos que alterem as fontes. A proteção por ACL no
+Windows depende do ambiente consumidor.
 O teste gera dois ZIPs idênticos, verifica os hashes, reconstrói o pacote
 a partir da extração limpa e executa a suíte completa e um consumidor real.
 O consumidor também mede salvar, carregar e fazer backup de 100, 1.000 e 3.000 empréstimos

@@ -19,19 +19,54 @@ FILES = (
     "scripts/package_candidate.py", "scripts/test_candidate.py",
 )
 
+MAX_SOURCE_BYTES = 5 * 1024 * 1024
+
+
+def source_fingerprint(info):
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+            info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def checked_source(path):
+    try:
+        if path.resolve() != path:
+            raise ValueError("candidate source must not use links")
+        info = path.lstat()
+    except (OSError, RuntimeError):
+        raise ValueError("candidate source missing or inaccessible") from None
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("candidate source must be regular with one hard link")
+    if info.st_size > MAX_SOURCE_BYTES:
+        raise ValueError("candidate source exceeds 5 MiB")
+    return source_fingerprint(info)
+
+
 def build(destination):
     entries = {}
+    fingerprints = {}
     for name in FILES:
         source = ROOT / name
-        if not source.is_file() or source.resolve() != source:
-            raise ValueError("candidate source missing or not regular")
+        initial = checked_source(source)
         flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
         flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         with os.fdopen(os.open(source, flags), "rb") as opened:
             info = os.fstat(opened.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                raise ValueError("candidate source must be regular with one hard link")
-            entries[name] = opened.read()
+            if source_fingerprint(info) != initial:
+                raise ValueError("candidate source changed during collection")
+            # Read at most one byte beyond the known size, even if a writer
+            # extends the file after it has been opened.
+            data = opened.read(info.st_size + 1)
+            if (len(data) != info.st_size
+                    or source_fingerprint(os.fstat(opened.fileno())) != initial
+                    or checked_source(source) != initial):
+                raise ValueError("candidate source changed during collection")
+            entries[name] = data
+            fingerprints[name] = initial
+    # An earlier input may have changed while a later one was collected.
+    # Check the entire set before creating the exclusive ZIP destination.
+    for name, initial in fingerprints.items():
+        if checked_source(ROOT / name) != initial:
+            raise ValueError("candidate source changed during collection")
     entries["SHA256SUMS"] = "".join(
         f"{sha256(data).hexdigest()}  {name}\n" for name, data in sorted(entries.items())
     ).encode("utf-8")

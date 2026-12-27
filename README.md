@@ -44,6 +44,13 @@ flowchart TD
             file("Arquivo de backup<br/>JSON no caminho escolhido")
             codec -->|"grava e lê"| file
         end
+        subgraph build["Candidato interno de fontes"]
+            sources("Fontes, exemplos, documentação e testes<br/>lista explícita")
+            pack("Coleta limitada e rechecagem das fontes<br/>scripts/package_candidate.py")
+            candidate("ZIP reproduzível + SHA-256")
+            sources -->|"lê e verifica"| pack
+            pack -->|"publica se estáveis"| candidate
+        end
         app -->|"registra e devolve"| manager
         app -.->|"salva ou restaura sob pedido"| codec
         codec -->|"reinstancia estado validado"| manager
@@ -54,10 +61,12 @@ flowchart TD
     classDef files fill:#FBE8D7,stroke:#A37549,color:#462E1B,rx:8px,ry:8px
     class app driver
     class manager,catalog,reports rules
-    class codec,file files
+    class codec,file,sources,candidate files
+    class pack rules
     style entry fill:#F1F6FD,stroke:#54779D,color:#172B41,rx:12px,ry:12px
     style domain fill:#EFF8F2,stroke:#51846D,color:#183A2B,rx:12px,ry:12px
     style persistence fill:#FFF6ED,stroke:#A37549,color:#462E1B,rx:12px,ry:12px
+    style build fill:#F1F6FD,stroke:#54779D,color:#172B41,rx:12px,ry:12px
     style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642,rx:14,ry:14
     linkStyle default stroke:#51466e,stroke-width:2px
 ```
@@ -228,4 +237,4 @@ Para revisar eventos de um período, use `gestao.historico(de: Date.new(2026, 11
 
 ## Candidato interno versionado
 
-Veja o [guia do candidato 0.1.1](docs/CANDIDATO.md) para gerar o ZIP reproduzível, testar o consumidor extraído, medir desempenho e recuperar dados. A licença autoral permanece pendente.
+Veja o [guia do candidato 0.1.1](docs/CANDIDATO.md) para gerar o ZIP reproduzível, testar o consumidor extraído, medir desempenho e recuperar dados. O coletor limita cada fonte a 5 MiB e recusa alterações detectadas durante a coleta antes de criar o ZIP. Não garante um snapshot atômico de um checkout em edição. A licença autoral permanece pendente.

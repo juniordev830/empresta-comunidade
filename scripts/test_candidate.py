@@ -48,6 +48,107 @@ class CandidateTest(unittest.TestCase):
             self.assertFalse(output.exists())
             self.assertEqual(original.read_bytes(), b"synthetic content")
 
+    def test_change_to_previously_read_source_aborts_publication(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            first = root / "README.md"
+            second = root / "notes.md"
+            first.write_bytes(b"synthetic v1")
+            second.write_bytes(b"paired v1")
+            output = root / "candidate.zip"
+            real_open = os.open
+
+            def open_with_revision(path, flags, *args, **kwargs):
+                if Path(path) == second:
+                    # A deterministic stand-in for an editor changing an
+                    # already collected source while the next one is opened.
+                    first.write_bytes(b"synthetic revised v2")
+                    second.write_bytes(b"paired revised v2")
+                return real_open(path, flags, *args, **kwargs)
+
+            with patch("package_candidate.ROOT", root), patch(
+                "package_candidate.FILES", ("README.md", "notes.md")
+            ), patch("package_candidate.os.open", side_effect=open_with_revision):
+                with self.assertRaises(ValueError):
+                    build(output)
+            self.assertFalse(output.exists())
+            self.assertEqual(first.read_bytes(), b"synthetic revised v2")
+            self.assertEqual(second.read_bytes(), b"paired revised v2")
+
+    def test_source_replaced_before_open_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "README.md"
+            replacement = root / "replacement"
+            source.write_bytes(b"synthetic v1")
+            replacement.write_bytes(b"synthetic v2")
+            output = root / "candidate.zip"
+            real_open = os.open
+
+            def replace_before_open(path, flags, *args, **kwargs):
+                if Path(path) == source:
+                    replacement.replace(source)
+                return real_open(path, flags, *args, **kwargs)
+
+            with patch("package_candidate.ROOT", root), patch(
+                "package_candidate.FILES", ("README.md",)
+            ), patch("package_candidate.os.open", side_effect=replace_before_open):
+                with self.assertRaises(ValueError):
+                    build(output)
+            self.assertFalse(output.exists())
+            self.assertEqual(source.read_bytes(), b"synthetic v2")
+
+    def test_source_growth_during_read_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "README.md"
+            source.write_bytes(b"synthetic v1")
+            output = root / "candidate.zip"
+            real_fstat = os.fstat
+            injected = False
+
+            def grow_after_stat(fd):
+                nonlocal injected
+                info = real_fstat(fd)
+                if not injected:
+                    injected = True
+                    with source.open("ab") as opened:
+                        opened.write(b" extra")
+                return info
+
+            with patch("package_candidate.ROOT", root), patch(
+                "package_candidate.FILES", ("README.md",)
+            ), patch("package_candidate.os.fstat", side_effect=grow_after_stat):
+                with self.assertRaises(ValueError):
+                    build(output)
+            self.assertFalse(output.exists())
+            self.assertEqual(source.read_bytes(), b"synthetic v1 extra")
+
+    def test_oversized_source_is_refused_before_creating_archive(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "README.md"
+            with source.open("wb") as opened:
+                opened.truncate(5 * 1024 * 1024 + 1)
+            output = root / "candidate.zip"
+            with patch("package_candidate.ROOT", root), patch(
+                "package_candidate.FILES", ("README.md",)
+            ):
+                with self.assertRaises(ValueError):
+                    build(output)
+            self.assertFalse(output.exists())
+            self.assertEqual(source.stat().st_size, 5 * 1024 * 1024 + 1)
+
+            # The exact limit is supported, not rounded down.
+            with source.open("r+b") as opened:
+                opened.truncate(5 * 1024 * 1024)
+            with patch("package_candidate.ROOT", root), patch(
+                "package_candidate.FILES", ("README.md",)
+            ):
+                build(output)
+            with ZipFile(output) as archive:
+                self.assertEqual(archive.getinfo("README.md").file_size, 5 * 1024 * 1024)
+
     def test_candidate(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
