@@ -354,20 +354,35 @@ module EmprestaComunidade
 
     def self.ler_snapshot(caminho)
       mensagem = "indique um arquivo regular de dados, existente e sem link simbólico final"
-      raise ArgumentError, mensagem unless File.lstat(caminho).file?
+      estado_inicial = File.lstat(caminho)
+      raise ArgumentError, mensagem unless estado_inicial.file?
       flags = File::RDONLY | File::NONBLOCK
       flags |= File::NOFOLLOW if File.const_defined?(:NOFOLLOW)
       File.open(caminho, flags) do |arquivo|
-        raise ArgumentError, mensagem unless arquivo.stat.file?
+        estado_aberto = arquivo.stat
+        raise ArgumentError, mensagem unless estado_aberto.file?
+        alterada = "origem alterada durante a leitura; tente novamente com o arquivo estável"
+        raise ArgumentError, alterada, cause: nil unless identidade_snapshot(estado_aberto) == identidade_snapshot(estado_inicial)
         bytes = arquivo.binmode.read(MAX_SNAPSHOT_BYTES + 1) || "".b
         raise ArgumentError, "arquivo de dados excede 5 MiB" if bytes.bytesize > MAX_SNAPSHOT_BYTES
 
+        estado_final = arquivo.stat
+        estado_caminho = File.lstat(caminho)
+        unless bytes.bytesize == estado_aberto.size && identidade_snapshot(estado_aberto) == identidade_snapshot(estado_final) &&
+               identidade_snapshot(estado_final) == identidade_snapshot(estado_caminho)
+          raise ArgumentError, alterada, cause: nil
+        end
         bytes
       end
     rescue SystemCallError, IOError
       raise ArgumentError, mensagem, cause: nil
     end
     private_class_method :ler_snapshot
+
+    def self.identidade_snapshot(estado)
+      [estado.dev, estado.ino, estado.mode, estado.nlink, estado.size, estado.mtime, estado.ctime]
+    end
+    private_class_method :identidade_snapshot
 
     def self.gravar_snapshot(bytes, caminho, substituir:)
       raise ArgumentError, "arquivo de dados excede 5 MiB" if bytes.bytesize > MAX_SNAPSHOT_BYTES

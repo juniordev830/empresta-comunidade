@@ -44,7 +44,7 @@ do destino observados antes e depois da preparação do temporário, recusando
 mudanças detectadas (inclusive criação, remoção ou substituição). Não há
 trava, proteção contra corridas após a última checagem nem detecção de
 alterações anteriores ao início do salvamento. Leitura e backup de arquivos com links físicos permanecem
-disponíveis para recuperação. Erros de I/O não expõem caminho. Não há criptografia,
+disponíveis para recuperação. A leitura compara dispositivo, inode, modo, quantidade de links, tamanho, mtime e ctime antes da abertura, no descritor antes/depois da leitura e no caminho final. Alterações detectadas interrompem leitura ou backup antes de publicar uma cópia; não há garantia de snapshot atômico contra escritores externos. Erros de I/O não expõem caminho. Não há criptografia,
 serialização entre processos, ACL Windows garantida, nem garantia de
 persistência do diretório diante de falhas de energia. Proteja também
 relatórios CSV e cópias antigas.

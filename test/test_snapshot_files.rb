@@ -121,6 +121,56 @@ class SnapshotFilesTest < Minitest::Test
     end
   end
 
+  def test_read_rejects_changes_detected_before_open_or_during_read
+    Dir.mktmpdir do |dir|
+      source = File.join(dir, "PRIVATE_FIXTURE.json")
+      copy = File.join(dir, "backup.json")
+      gestao = Gestao.new
+      gestao.salvar(source)
+      original = File.binread(source)
+      changed = Gestao.new
+      changed.cadastrar_item("i", "Item fictício")
+      replacement = JSON.pretty_generate(changed.snapshot).b
+      [:before_open, :during_read].product([:carregar, :criar_backup]).each do |scenario, operation|
+        File.binwrite(source, original)
+        real_open = File.method(:open)
+        intercept = lambda do |path, *args, &block|
+          next real_open.call(path, *args, &block) unless path == source
+          if scenario == :before_open
+            File.binwrite(source + ".new", replacement)
+            File.rename(source + ".new", source)
+          end
+          real_open.call(path, *args) do |file|
+            real_read = file.method(:read)
+            alter_read = lambda do |size|
+              data = real_read.call(size)
+              File.binwrite(source, replacement)
+              data
+            end
+            if scenario == :during_read
+              file.stub(:read, alter_read) { block.call(file) }
+            else
+              block.call(file)
+            end
+          end
+        end
+        error = File.stub(:open, intercept) do
+          assert_raises(ArgumentError) do
+            operation == :carregar ? Gestao.carregar(source) : Gestao.criar_backup(source, copy)
+          end
+        end
+        assert_match(/origem alterada/, error.message)
+        refute_includes error.message, "PRIVATE_FIXTURE"
+        assert_nil error.cause
+        refute File.exist?(copy)
+        assert_equal replacement, File.binread(source)
+        assert_equal changed.snapshot, Gestao.carregar(source).snapshot
+      end
+      assert_equal copy, Gestao.criar_backup(source, copy)
+      assert_equal replacement, File.binread(copy)
+    end
+  end
+
   def test_snapshot_bound_and_private_error
     Dir.mktmpdir do |dir|
       path = File.join(dir, "PRIVATE_FIXTURE.json")
