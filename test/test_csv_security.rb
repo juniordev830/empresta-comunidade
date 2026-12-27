@@ -3,6 +3,7 @@
 require "minitest/autorun"
 require "csv"
 require "date"
+require "tmpdir"
 require_relative "../lib/empresta_comunidade/gestao"
 
 class CsvSecurityTest < Minitest::Test
@@ -48,6 +49,29 @@ class CsvSecurityTest < Minitest::Test
     rows = CSV.parse(@app.exportar_csv, headers: true)
     assert_equal "'" + zwsp + "=1+2", rows[0]["nome"]
     assert_equal "'" + nbsp + "@funcao", rows[1]["nome"]
+  end
+
+  def test_control_prefix_in_legacy_participant_id_cannot_hide_formula
+    ["\u0085=1+2", "\u009F@funcao", "\u007F+42", "\u0001-42"].each_with_index do |id, index|
+      @app.cadastrar_participante(id, "Participante fictício")
+      @app.cadastrar_item("item#{index}", "Item fictício")
+      @app.emprestar("item#{index}", id)
+    end
+    before = @app.snapshot
+
+    rows = CSV.parse(@app.exportar_csv, headers: true).to_a.drop(1)
+    expected = before.fetch("ativos").map { |loan| "'" + loan.fetch("participante_id") }
+    assert_equal expected, rows.map { |row| row[3] }
+    assert_equal before, @app.snapshot
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "fixture.json")
+      @app.salvar(path)
+      original = File.binread(path)
+      restored = EmprestaComunidade::Gestao.carregar(path, hoje: -> { TODAY })
+      assert_equal @app.exportar_csv, restored.exportar_csv
+      assert_equal before, restored.snapshot
+      assert_equal original, File.binread(path)
+    end
   end
 
   def test_safe_values_and_numeric_counters_are_preserved

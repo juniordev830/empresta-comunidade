@@ -97,13 +97,15 @@ criado em um diretório temporário, removido ao terminar; nenhum
 
 `Gestao#exportar_csv` gera um CSV de empréstimos ativos em memória. Além do
 escaping padrão de aspas e delimitadores, valores de texto iniciados por
-`=`, `+`, `-` ou `@` (inclusive após espaços ou caracteres de formato
-Unicode) são prefixados com apóstrofo para reduzir o risco de execução de
+`=`, `+`, `-` ou `@` (inclusive após espaços, caracteres de formato Unicode
+ou caracteres de controle C0/C1 e DEL) são prefixados com apóstrofo para reduzir o risco de execução de
 fórmulas ao abrir o arquivo em planilhas.
 
 A proteção é aplicada **somente à saída CSV**: os IDs, nomes e demais campos
 no catálogo, histórico e JSON salvo continuam com os valores originais. Testes
-cobrem conteúdo suspeito, espaços Unicode, células legítimas e exportação vazia.
+cobrem conteúdo suspeito, espaços e controles Unicode em IDs legados,
+células legítimas, restauração do backup e exportação vazia. O CSV não
+substitui a importação como texto ou a revisão antes de abrir dados não confiáveis.
 
 Para exportar apenas os empréstimos ativos que já venceram em uma data,
 use `gestao.exportar_csv(atrasados_em: Date.new(2026, 11, 16))`.
