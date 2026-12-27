@@ -30,7 +30,12 @@ deixar temporários, inclusive se um link surgir durante a preparação. A cópi
 de recuperação deve manter bytes exatos e inode independente. O teste do
 pacote confirma duas gerações idênticas, reconstrução e regressões na
 extração, permissões POSIX privadas desde a criação e rejeição de fontes
-com hard links, sem modificar a origem.
+com hard links, sem modificar a origem. O coletor também recusa fonte
+acima de 5 MiB (aceita exatamente o limite), substituição entre a
+checagem e a abertura, crescimento durante leitura e mudança em fonte
+já lida. Esses testes confirmam a ausência de ZIP quando a coleta
+detecta uma alteração; não afirmam proteção transacional contra
+escritores arbitrários.
 
 ## Próximos limites a resolver
 
