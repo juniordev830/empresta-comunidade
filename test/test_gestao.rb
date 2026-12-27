@@ -130,6 +130,34 @@ class GestaoTest < Minitest::Test
     end
   end
 
+  def test_participant_name_must_be_usable_in_legacy_loan
+    before = @gestao.snapshot
+    ["Nome\nFictício", "Nome\u007fFictício", "Nome\u0085Fictício"].each do |nome|
+      erro = assert_raises(ArgumentError) { @gestao.cadastrar_participante("novo", nome) }
+      assert_match(/nome/, erro.message)
+      refute_includes erro.message, nome
+      assert_equal before, @gestao.snapshot
+    end
+
+    @gestao.cadastrar_participante("novo", "João 🚲")
+    @gestao.emprestar("livro", "novo", data: DIA)
+    assert_equal "novo", @gestao.emprestimos_ativos.first.fetch("participante_id")
+  end
+
+  def test_backup_with_unusable_participant_name_is_rejected_without_changes
+    Dir.mktmpdir do |pasta|
+      caminho = File.join(pasta, "agenda.json")
+      dados = @gestao.snapshot
+      dados.fetch("participantes").first["nome"] = "Nome\nFictício"
+      bytes = JSON.generate(dados)
+      File.binwrite(caminho, bytes)
+      erro = assert_raises(ArgumentError) { EmprestaComunidade::Gestao.carregar(caminho) }
+      assert_match(/nome/, erro.message)
+      refute_includes erro.message, "Fictício"
+      assert_equal bytes.b, File.binread(caminho)
+    end
+  end
+
   def test_rejects_empty_ids_names_and_contacts
     ["", " ", nil, 42].each do |id|
       assert_raises(ArgumentError) { @gestao.cadastrar_participante(id, "Nome") }

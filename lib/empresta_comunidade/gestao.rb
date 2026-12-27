@@ -46,6 +46,8 @@ module EmprestaComunidade
     def cadastrar_participante(id, nome, contato: nil)
       id = texto_obrigatorio(id, "id")
       nome = texto_obrigatorio(nome, "nome")
+      # O catálogo legado recusa nomes com controles ao registrar empréstimos.
+      raise ArgumentError, "nome contém caracteres de controle" if nome.match?(/[[:cntrl:]]/)
       raise ArgumentError, "participante já cadastrado" if @participantes.key?(id)
       contato = texto_opcional(contato, "contato")
 

@@ -33,7 +33,7 @@ flowchart TD
             app("Exemplo de empréstimo<br/>examples/primeiro_emprestimo.rb")
         end
         subgraph domain["Regras de empréstimo"]
-            manager("Prazos, reservas e histórico<br/>lib/empresta_comunidade/gestao.rb")
+            manager("Validação de participantes, prazos, reservas e histórico<br/>lib/empresta_comunidade/gestao.rb")
             catalog("Catálogo e disponibilidade<br/>lib/empresta_comunidade.rb")
             reports("Consultas e CSV por vencimento<br/>gestao.rb · exportar_csv")
             manager -->|"coordena itens"| catalog
@@ -155,7 +155,7 @@ espaços nas pontas do ID, como o cadastro. O ID continua distinguindo
 maiúsculas de minúsculas. Veja os
 [critérios](docs/specs/002-identificadores-nas-consultas.md).
 
-Textos do catálogo e dos participantes são convertidos para UTF-8 sem substituição de caracteres. Se a codificação for inválida, o cadastro é recusado antes de alterar o catálogo ou o histórico.
+Textos do catálogo e dos participantes são convertidos para UTF-8 sem substituição de caracteres. Se a codificação for inválida, o cadastro é recusado antes de alterar o catálogo ou o histórico. O nome normalizado do participante também deve estar livre de caracteres de controle, conforme exige o catálogo legado ao emprestar. A restauração recusa um backup com esse nome inválido; os bytes originais são preservados. Corrija o nome em uma cópia antes de restaurar.
 
 O JSON salvo contém dados dos participantes, catálogo, empréstimos, reservas
 e eventos. **Não salve contatos reais em repositórios públicos.** Adicione
