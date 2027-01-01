@@ -2,6 +2,7 @@
 import argparse
 import os
 import stat
+import tempfile
 from hashlib import sha256
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo
@@ -70,16 +71,33 @@ def build(destination):
     entries["SHA256SUMS"] = "".join(
         f"{sha256(data).hexdigest()}  {name}\n" for name, data in sorted(entries.items())
     ).encode("utf-8")
-    flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
-    with os.fdopen(os.open(destination, flags, 0o600), "w+b") as output:
-        with ZipFile(output, "w") as archive:
-            for name, data in sorted(entries.items()):
-                entry = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
-                entry.create_system = 3
-                entry.external_attr = 0o100644 << 16
-                archive.writestr(entry, data)
-        output.seek(0)
-        return sha256(output.read()).hexdigest()
+    destination = Path(destination)
+    fd, temporary = tempfile.mkstemp(prefix=".candidate-", suffix=".zip", dir=destination.parent)
+    try:
+        with os.fdopen(fd, "w+b") as output:
+            with ZipFile(output, "w") as archive:
+                for name, data in sorted(entries.items()):
+                    entry = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+                    entry.create_system = 3
+                    entry.external_attr = 0o100644 << 16
+                    archive.writestr(entry, data)
+            output.flush()
+            os.fsync(output.fileno())
+            output.seek(0)
+            with ZipFile(output, "r") as archive:
+                if archive.namelist() != sorted(entries) or archive.testzip() is not None:
+                    raise ValueError("candidate archive failed integrity verification")
+            output.seek(0)
+            digest = sha256(output.read()).hexdigest()
+        # Reconfirm the complete collection after staging, then publish without
+        # replacing a destination that appeared during staging.
+        for name, initial in fingerprints.items():
+            if checked_source(ROOT / name) != initial:
+                raise ValueError("candidate source changed during staging")
+        os.link(temporary, destination)
+        return digest
+    finally:
+        os.unlink(temporary)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

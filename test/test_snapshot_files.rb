@@ -8,6 +8,23 @@ require_relative "../lib/empresta_comunidade/gestao"
 class SnapshotFilesTest < Minitest::Test
   Gestao = EmprestaComunidade::Gestao
 
+  def test_save_preserves_exact_filename_without_trimming
+    skip "nomes com espaço final dependem do sistema de arquivos" if Gem.win_platform?
+    Dir.mktmpdir do |dir|
+      original = File.join(dir, "estado.json")
+      destination = original + " "
+      gestao = Gestao.new
+      gestao.salvar(original)
+      before = File.binread(original)
+      gestao.cadastrar_item("i", "Item fictício")
+      result = gestao.salvar(destination)
+      assert_equal before, File.binread(original)
+      assert_equal destination, result
+      assert_equal gestao.snapshot, Gestao.carregar(destination).snapshot
+      assert_equal gestao.snapshot, Gestao.carregar(Gestao.criar_backup(destination, destination + "backup")).snapshot
+    end
+  end
+
   def test_link_is_not_read_or_replaced
     Dir.mktmpdir do |dir|
       source = File.join(dir, "estado.json")

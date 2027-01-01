@@ -17,10 +17,20 @@ Dir.mktmpdir do |dir|
   Gestao.criar_backup(source, copy)
   restored = Gestao.carregar(copy, hoje: -> { dia + 20 })
   raise "recuperação incompleta" unless restored.snapshot == gestao.snapshot && restored.atrasados.size == 1
+  carga = restored.resumo_categorias(data: dia + 20)
+  esperado = [{"categoria" => "outro", "itens" => 1, "livres" => 0,
+               "aguardando_retirada" => 0, "emprestados" => 1,
+               "atrasados" => 1, "reservas" => 0}]
+  raise "resumo de categoria incorreto" unless carga == esperado
+  movimentos = restored.resumo_movimentacoes(de: dia, ate: dia + 20)
+  raise "movimentações incorretas" unless movimentos == [
+    {"data" => dia.iso8601, "emprestimos" => 1, "renovacoes" => 0, "devolucoes" => 0}
+  ]
+  raise "renovações incorretas" unless restored.resumo_renovacoes(data: dia + 20).fetch("vencidos") == 1
   restored.devolver("i")
   raise "origem alterada" unless File.binread(source) == File.binread(copy) && restored.emprestimos_ativos.empty?
 
-  puts "Consumidor: empréstimo, atraso, backup, restauração e devolução OK"
+  puts "Consumidor: empréstimo, resumo por categoria, atraso, backup, restauração e devolução OK"
   [100, 1000, 3000].each do |n|
     sample = Gestao.new
     n.times do |i|
