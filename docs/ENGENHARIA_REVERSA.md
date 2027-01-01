@@ -36,3 +36,7 @@ Arquivos para começar a leitura dos cenários de teste: [test/test_csv_security
 Os comandos e versões de runtime usados no CI ficam em [.github/workflows/ci.yml](../.github/workflows/ci.yml).
 
 [Voltar ao README](../README.md).
+
+### Resumo de movimentações
+
+`Gestao#resumo_movimentacoes(de:, ate:)` lê o histórico sem modificá-lo, interpreta datas pela mesma rotina de consulta, conta apenas eventos de retirada, renovação e devolução e retorna dias ordenados no recorte inclusivo. Não inclui identificadores nem infere datas ausentes. O agregado não garante anonimato.

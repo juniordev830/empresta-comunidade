@@ -33,7 +33,9 @@ extração, permissões POSIX privadas desde a criação e rejeição de fontes
 com hard links, sem modificar a origem. O coletor também recusa fonte
 acima de 5 MiB (aceita exatamente o limite), substituição entre a
 checagem e a abertura, crescimento durante leitura e mudança em fonte
-já lida. Esses testes confirmam a ausência de ZIP quando a coleta
+já lida, inclusive durante a montagem do ZIP temporário. Testa também
+interrupção sintética da escrita e limpeza sem expor ZIP parcial.
+Esses testes confirmam a ausência de ZIP quando a coleta ou a montagem
 detecta uma alteração; não afirmam proteção transacional contra
 escritores arbitrários.
 
@@ -51,3 +53,8 @@ Não utilizar nomes reais de usuários em fixtures. A biblioteca mantém dados p
 Filtros explícitos: rejeitar categoria falsa e tipo/item/participante inválidos no histórico, sem ampliar a consulta nem modificar dados. Omitir filtros com nil continua permitindo a listagem geral.
 
 CSV por período: conferir limites inclusivos, cabeçalho vazio, proteção de células (incluindo prefixos de controle em identificadores preservados após restaurar o backup), recusa de datas ausentes/inválidas/invertidas ou filtros contraditórios e preservação do snapshot.
+
+Resumo por categoria: confirmar partição dos itens entre livres, aguardando
+retirada e emprestados. O número de atrasados não inclui vencimento no próprio
+dia; reservas contam participantes na fila. Repetir em backup restaurado,
+verificar que não há identificadores e que o snapshot permanece intacto.

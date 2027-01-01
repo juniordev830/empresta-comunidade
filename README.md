@@ -35,7 +35,7 @@ flowchart TD
         subgraph domain["Regras de empréstimo"]
             manager("Validação de participantes, prazos, reservas e histórico<br/>lib/empresta_comunidade/gestao.rb")
             catalog("Catálogo e disponibilidade<br/>lib/empresta_comunidade.rb")
-            reports("Consultas e CSV por vencimento<br/>gestao.rb · exportar_csv")
+            reports("Consultas, carga por categoria, movimentações, renovações e CSV<br/>gestao.rb · resumo_categorias / resumo_movimentacoes / resumo_renovacoes / exportar_csv")
             manager -->|"coordena itens"| catalog
             manager -->|"consulta sem alterar"| reports
         end
@@ -46,10 +46,10 @@ flowchart TD
         end
         subgraph build["Candidato interno de fontes"]
             sources("Fontes, exemplos, documentação e testes<br/>lista explícita")
-            pack("Coleta limitada e rechecagem das fontes<br/>scripts/package_candidate.py")
+            pack("Coleta limitada, ZIP temporário validado e rechecagem<br/>scripts/package_candidate.py")
             candidate("ZIP reproduzível + SHA-256")
             sources -->|"lê e verifica"| pack
-            pack -->|"publica se estáveis"| candidate
+            pack -->|"publica exclusivamente se estáveis"| candidate
         end
         app -->|"registra e devolve"| manager
         app -.->|"salva ou restaura sob pedido"| codec
@@ -76,6 +76,30 @@ A [gestão](lib/empresta_comunidade/gestao.rb) coordena o
 histórico em memória. O JSON só é gravado quando o chamador solicita
 `salvar`; `carregar` valida o arquivo sem reescrevê-lo. As consultas e
 a exportação CSV não alteram o estado.
+
+### Movimentações por período
+
+```ruby
+p gestao.resumo_movimentacoes(de: Date.new(2026, 11, 8), ate: Date.new(2026, 11, 16))
+```
+
+A consulta conta retiradas, renovações e devoluções pelos dias registrados,
+em ordem cronológica, com início e fim inclusivos. Dias sem movimentações
+não aparecem. Reservas e cadastros não entram nessa contagem; eventos
+legados sem data interpretável também são ignorados. Não retorna nomes,
+identificadores ou outros detalhes individuais e não altera o estado.
+Contagens de períodos pequenos ainda podem ser sensíveis. Não reconstrói
+o estoque em uma data passada.
+
+### Panorama de renovações
+
+`gestao.resumo_renovacoes(data: Date.new(2026, 11, 8))` retorna total e
+contagens exclusivas dos empréstimos ativos atuais. Cada registro entra na
+primeira condição aplicável: retirada futura, vencido, limite de renovações,
+reserva pendente ou elegível pelas regras consultadas. O dia do vencimento
+ainda é elegível se não houver outro impedimento. Não identifica pessoas,
+não executa renovações e não reconstrói o estado em data passada. A contagem
+não garante anonimização nem que uma renovação futura será autorizada.
 
 ## Requisitos e testes
 
@@ -139,6 +163,20 @@ recente, com `prazo`, `dias_atraso` e `quantidade`. Não inclui nomes nem
 identificadores de participantes ou itens e não altera empréstimos ou filas.
 Sem atrasos, retorna uma lista vazia.
 
+### Capacidade por categoria
+
+`gestao.resumo_categorias(data: Date.new(2026, 11, 16))` agrega somente
+categorias presentes no catálogo, em ordem alfabética. Cada linha contém
+`categoria`, `itens`, `livres`, `aguardando_retirada`, `emprestados`,
+`atrasados` e `reservas`. Itens fisicamente devolvidos com fila ainda
+não estão livres para qualquer participante; aguardam o primeiro da fila.
+A soma de livres, aguardando retirada e emprestados corresponde aos itens;
+atrasados são um subconjunto de emprestados (prazo anterior à data de referência).
+Reservas contam pessoas na fila, não itens. Catálogo vazio retorna uma lista
+vazia. A consulta não altera o estado, não inclui identificadores nem contatos
+e funciona após restaurar um backup. Trata-se da situação atual, não de uma
+reconstituição histórica; contagens pequenas ainda podem permitir inferências.
+
 ### Visão das filas
 
 `gestao.resumo_filas` lista os IDs dos itens com espera, o número de reservas
@@ -172,7 +210,9 @@ O JSON salvo contém dados dos participantes, catálogo, empréstimos, reservas
 e eventos. **Não salve contatos reais em repositórios públicos.** Adicione
 `estado.json` ao `.gitignore` de sua instalação ou armazene-o fora do repositório.
 Falhas de leitura de JSON ou de campos obrigatórios retornam diagnóstico genérico, sem reproduzir o trecho recebido. Bytes UTF-8 inválidos e caracteres Unicode inválidos resultantes de escapes JSON (inclusive substitutos isolados nos eventos) são recusados sem publicar uma cópia; o arquivo original permanece intacto. Chaves JSON duplicadas (inclusive em objetos internos ou escritas com escapes Unicode equivalentes) são recusadas antes da restauração, em vez de descartar silenciosamente o primeiro valor.
-A restauração não grava o arquivo original. Salvar substitui o destino regular
+A restauração não grava o arquivo original. Salvar usa o caminho informado
+sem remover espaços nas pontas, assim como a leitura e a cópia; o sistema
+de arquivos determina os nomes válidos. Salvar substitui o destino regular
 com um único link físico. Um destino com dois ou mais hard links é recusado
 para evitar que a substituição deixe outro nome apontando para dados antigos.
 Leitura e backup independente desses arquivos continuam possíveis. Ambos comparam identidade e metadados da origem antes da abertura, no descritor antes/depois da leitura e no caminho final; recusam alterações detectadas antes de restaurar ou publicar uma cópia. Não garantem snapshot atômico contra escritores externos.
@@ -237,4 +277,4 @@ Para revisar eventos de um período, use `gestao.historico(de: Date.new(2026, 11
 
 ## Candidato interno versionado
 
-Veja o [guia do candidato 0.1.1](docs/CANDIDATO.md) para gerar o ZIP reproduzível, testar o consumidor extraído, medir desempenho e recuperar dados. O coletor limita cada fonte a 5 MiB e recusa alterações detectadas durante a coleta antes de criar o ZIP. Não garante um snapshot atômico de um checkout em edição. A licença autoral permanece pendente.
+Veja o [guia do candidato 0.1.1](docs/CANDIDATO.md) para gerar o ZIP reproduzível, testar o consumidor extraído, medir desempenho e recuperar dados. O coletor limita cada fonte a 5 MiB e recusa alterações detectadas durante a coleta e a montagem, valida o ZIP temporário e publica exclusivamente por hard link no destino, sem expor artefato parcial. Não garante um snapshot atômico de um checkout em edição. A licença autoral permanece pendente.

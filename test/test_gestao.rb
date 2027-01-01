@@ -18,6 +18,98 @@ class GestaoTest < Minitest::Test
     @gestao.cadastrar_item("kit", "Kit", categoria: "outro")
   end
 
+  def test_resumo_renovacoes_counts_exclusive_current_obstacles
+    @gestao.emprestar("furadeira", "ana", dias: 1, data: DIA)
+    @gestao.emprestar("livro", "bia", dias: 5, data: DIA)
+    @gestao.reservar("livro", "caio")
+    @gestao.emprestar("camera", "caio", dias: 7, data: DIA)
+    @gestao.renovar("camera", "caio", data: DIA)
+    @gestao.renovar("camera", "caio", data: DIA + 1)
+    @gestao.emprestar("kit", "ana", dias: 10, data: DIA + 3)
+    antes = @gestao.snapshot
+    esperado = {"total"=>4, "elegiveis"=>0, "vencidos"=>1, "limite"=>1,
+                "com_reservas"=>1, "retirada_futura"=>1}
+    assert_equal esperado, @gestao.resumo_renovacoes(data: DIA + 2)
+    assert_equal 1, @gestao.resumo_renovacoes(data: DIA + 3).fetch("elegiveis")
+    # A data de vencimento ainda permite renovar.
+    assert_equal 1, @gestao.resumo_renovacoes(data: DIA + 1).fetch("elegiveis")
+    assert_raises(ArgumentError) { @gestao.resumo_renovacoes(data: DIA.iso8601) }
+    assert_equal antes, @gestao.snapshot
+    vazio = EmprestaComunidade::Gestao.new.resumo_renovacoes(data: DIA)
+    assert_equal [0], vazio.values.uniq
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      @gestao.salvar(path)
+      original = File.binread(path)
+      restaurado = EmprestaComunidade::Gestao.carregar(path)
+      assert_equal esperado, restaurado.resumo_renovacoes(data: DIA + 2)
+      assert_equal original, File.binread(path)
+    end
+  end
+
+  def test_resumo_movimentacoes_counts_dated_events_without_exposing_ids
+    @gestao.emprestar("furadeira", "ana", dias: 3, data: DIA - 1)
+    @gestao.renovar("furadeira", "ana", dias: 2, data: DIA)
+    @gestao.devolver("furadeira", data: DIA + 1)
+    @gestao.emprestar("livro", "bia", dias: 4, data: DIA + 1)
+    @gestao.reservar("livro", "caio")
+    antes = @gestao.snapshot
+    esperado = [
+      {"data"=>DIA.iso8601, "emprestimos"=>0, "renovacoes"=>1, "devolucoes"=>0},
+      {"data"=>(DIA + 1).iso8601, "emprestimos"=>1, "renovacoes"=>0, "devolucoes"=>1}
+    ]
+    resultado = @gestao.resumo_movimentacoes(de: DIA, ate: DIA + 1)
+    assert_equal esperado, resultado
+    resultado.first.fetch("data").replace("alterada")
+    assert_equal esperado, @gestao.resumo_movimentacoes(de: DIA, ate: DIA + 1)
+    assert_empty @gestao.resumo_movimentacoes(de: DIA + 2, ate: DIA + 2)
+    assert_raises(ArgumentError) { @gestao.resumo_movimentacoes(de: DIA + 1, ate: DIA) }
+    assert_raises(ArgumentError) { @gestao.resumo_movimentacoes(de: DIA.iso8601, ate: DIA) }
+    assert_equal antes, @gestao.snapshot
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      @gestao.salvar(path)
+      original = File.binread(path)
+      restaurado = EmprestaComunidade::Gestao.carregar(path)
+      assert_equal esperado, restaurado.resumo_movimentacoes(de: DIA, ate: DIA + 1)
+      assert_equal original, File.binread(path)
+    end
+  end
+
+  def test_category_summary_distinguishes_waiting_pickups_from_free_items
+    @gestao.emprestar("furadeira", "ana", dias: 1, data: DIA)
+    @gestao.reservar("furadeira", "bia")
+    @gestao.emprestar("livro", "bia", dias: 2, data: DIA)
+    @gestao.reservar("livro", "caio")
+    @gestao.devolver("livro", data: DIA + 1)
+    antes = @gestao.snapshot
+    esperado = [
+      {"categoria"=>"equipamento", "itens"=>1, "livres"=>1, "aguardando_retirada"=>0, "emprestados"=>0, "atrasados"=>0, "reservas"=>0},
+      {"categoria"=>"ferramenta", "itens"=>1, "livres"=>0, "aguardando_retirada"=>0, "emprestados"=>1, "atrasados"=>1, "reservas"=>1},
+      {"categoria"=>"livro", "itens"=>1, "livres"=>0, "aguardando_retirada"=>1, "emprestados"=>0, "atrasados"=>0, "reservas"=>1},
+      {"categoria"=>"outro", "itens"=>1, "livres"=>1, "aguardando_retirada"=>0, "emprestados"=>0, "atrasados"=>0, "reservas"=>0}
+    ]
+    resultado = @gestao.resumo_categorias(data: DIA + 2)
+    assert_equal esperado, resultado
+    resultado.first.fetch("categoria").replace("alterado")
+    assert_equal esperado, @gestao.resumo_categorias(data: DIA + 2)
+    assert_equal 0, @gestao.resumo_categorias(data: DIA + 1)[1].fetch("atrasados")
+    assert_raises(ArgumentError) { @gestao.resumo_categorias(data: DIA.iso8601) }
+    assert_equal antes, @gestao.snapshot
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "estado.json")
+      @gestao.salvar(path)
+      original = File.binread(path)
+      restored = EmprestaComunidade::Gestao.carregar(path)
+      assert_equal esperado, restored.resumo_categorias(data: DIA + 2)
+      assert_equal original, File.binread(path)
+    end
+  end
+
+  def test_category_summary_empty_catalog
+    assert_empty EmprestaComunidade::Gestao.new.resumo_categorias(data: DIA)
+  end
+
   def test_summarizes_due_loans_without_identifiers_or_changes
     @gestao.emprestar("furadeira", "ana", dias: 1, data: DIA)
     @gestao.emprestar("livro", "bia", dias: 1, data: DIA)

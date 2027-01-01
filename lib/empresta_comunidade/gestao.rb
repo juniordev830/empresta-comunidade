@@ -290,6 +290,51 @@ module EmprestaComunidade
       eventos.map { |e| copia(e) }
     end
 
+    # Contagem de movimentações registradas por dia, sem identificadores.
+    def resumo_movimentacoes(de:, ate:)
+      de = data_valida(de)
+      ate = data_valida(ate)
+      raise ArgumentError, "intervalo fora de ordem" if de > ate
+
+      campos = { "emprestado" => "emprestimos", "renovado" => "renovacoes", "devolvido" => "devolucoes" }
+      grupos = {}
+      @historico.each do |evento|
+        campo = campos[evento.fetch("tipo")]
+        next unless campo
+
+        data = data_do_evento(evento)
+        next unless data && data.between?(de, ate)
+
+        grupo = grupos[data] ||= { "data" => data.iso8601, "emprestimos" => 0,
+                                  "renovacoes" => 0, "devolucoes" => 0 }
+        grupo[campo] += 1
+      end
+      grupos.keys.sort.map { |data| grupos.fetch(data) }
+    end
+
+    # Panorama dos impedimentos atuais à renovação, sem identificar empréstimos.
+    # A data é uma referência, não uma reconstrução do estado histórico.
+    def resumo_renovacoes(data: hoje)
+      data = data_valida(data)
+      resumo = { "total" => @ativos.size, "elegiveis" => 0, "vencidos" => 0,
+                 "limite" => 0, "com_reservas" => 0, "retirada_futura" => 0 }
+      @ativos.each do |id, loan|
+        estado = if Date.iso8601(loan.fetch("retirada")) > data
+                   "retirada_futura"
+                 elsif Date.iso8601(loan.fetch("prazo")) < data
+                   "vencidos"
+                 elsif loan.fetch("renovacoes") >= MAX_RENOVACOES
+                   "limite"
+                 elsif !@filas.fetch(id, []).empty?
+                   "com_reservas"
+                 else
+                   "elegiveis"
+                 end
+        resumo[estado] += 1
+      end
+      resumo
+    end
+
     def estatisticas(data: hoje)
       data = data_valida(data)
       {
@@ -301,6 +346,31 @@ module EmprestaComunidade
         "reservas" => @filas.values.sum(&:size),
         "eventos" => @historico.size
       }
+    end
+
+    # Visão agregada de disponibilidade sem identificar itens ou participantes.
+    def resumo_categorias(data: hoje)
+      data = data_valida(data)
+      grupos = {}
+      @metadados.each do |id, item|
+        categoria = item.fetch("categoria")
+        grupo = grupos[categoria] ||= {
+          "categoria" => categoria.dup, "itens" => 0, "livres" => 0,
+          "aguardando_retirada" => 0, "emprestados" => 0, "atrasados" => 0,
+          "reservas" => 0
+        }
+        fila = @filas.fetch(id, [])
+        grupo["itens"] += 1
+        grupo["reservas"] += fila.size
+        if @catalogo.disponivel?(id)
+          grupo[fila.empty? ? "livres" : "aguardando_retirada"] += 1
+        else
+          grupo["emprestados"] += 1
+          loan = @ativos.fetch(id)
+          grupo["atrasados"] += 1 if Date.iso8601(loan.fetch("prazo")) < data
+        end
+      end
+      grupos.keys.sort.map { |categoria| grupos.fetch(categoria) }
     end
 
     def exportar_csv(atrasados_em: nil, de: nil, ate: nil)
@@ -336,7 +406,8 @@ module EmprestaComunidade
     end
 
     def salvar(caminho)
-      caminho = texto_obrigatorio(caminho, "caminho", converter_utf8: false)
+      # Valide sem substituir o caminho informado pelo texto normalizado.
+      texto_obrigatorio(caminho, "caminho", converter_utf8: false)
       bytes = JSON.pretty_generate(snapshot)
       self.class.send(:gravar_snapshot, bytes, caminho, substituir: true)
     end

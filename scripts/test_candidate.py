@@ -149,6 +149,40 @@ class CandidateTest(unittest.TestCase):
             with ZipFile(output) as archive:
                 self.assertEqual(archive.getinfo("README.md").file_size, 5 * 1024 * 1024)
 
+    def test_write_failure_leaves_no_partial_archive(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            output = root / "candidate.zip"
+            real_write = ZipFile.writestr
+
+            def interrupt(archive, name, data, *args, **kwargs):
+                real_write(archive, name, data, *args, **kwargs)
+                raise OSError("synthetic disk failure")
+
+            with patch("package_candidate.ZipFile.writestr", new=interrupt):
+                with self.assertRaises(OSError):
+                    build(output)
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_source_change_during_archive_aborts_publication(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "README.md"
+            source.write_bytes(b"synthetic v1")
+            output = root / "candidate.zip"
+            real_write = ZipFile.writestr
+
+            def revise(archive, name, data, *args, **kwargs):
+                real_write(archive, name, data, *args, **kwargs)
+                source.write_bytes(b"synthetic v2")
+
+            with patch("package_candidate.ROOT", root), patch(
+                "package_candidate.FILES", ("README.md",)
+            ), patch("package_candidate.ZipFile.writestr", new=revise):
+                with self.assertRaises(ValueError):
+                    build(output)
+            self.assertEqual(list(root.iterdir()), [source])
+
     def test_candidate(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -172,11 +206,21 @@ class CandidateTest(unittest.TestCase):
             subprocess.run([sys.executable, "scripts/package_candidate.py", str(rebuilt)],
                            cwd=clean, check=True)
             self.assertEqual(a.read_bytes(), rebuilt.read_bytes())
+            print(f"Candidato interno 2x: {a.stat().st_size} bytes SHA256 {digest}")
+
+    def test_extracted_ruby_consumer(self):
+        # Remains mandatory in the full CI suite.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            output = root / "candidate.zip"
+            build(output)
+            clean = root / "clean"
+            with ZipFile(output) as archive:
+                archive.extractall(clean)
             subprocess.run(["ruby", "-Ilib", "-Itest", "-e",
                             'Dir["test/test_*.rb"].sort.each { |file| require_relative file }'],
                            cwd=clean, check=True)
             subprocess.run(["ruby", "examples/verificar_candidato.rb"], cwd=clean, check=True)
-            print(f"Candidato interno 2x: {a.stat().st_size} bytes SHA256 {digest}")
 
 
 if __name__ == "__main__":

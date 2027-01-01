@@ -14,12 +14,15 @@ python3 scripts/test_candidate.py
 
 O destino deve ser novo. O ZIP usa lista explícita de fontes, documentação,
 testes e scripts de empacotamento, metadados fixos e manifesto SHA-256. O
-arquivo é criado exclusivamente (0600 ou mais restrito em POSIX). Os
+arquivo temporário é criado privadamente (0600 ou mais restrito em POSIX),
+sincronizado e validado por lista de membros e CRC antes da publicação
+exclusiva por hard link na pasta de destino. Falhas removem o temporário;
+o filesystem deve oferecer hard links e a pasta deve ser confiável. Os
 arquivos fonte devem ser regulares, sem links simbólicos ou múltiplos links
 físicos. Cada fonte tem limite de 5 MiB, inclusive durante a leitura.
 Antes de criar o ZIP, o coletor compara identidade, modo, número de links,
 tamanho, mtime e ctime no caminho e no descritor, e verifica novamente
-todas as fontes já coletadas. Alterações detectadas cancelam a criação
+todas as fontes já coletadas antes e depois da montagem temporária. Alterações detectadas cancelam a criação
 do pacote; isso reduz o risco de misturar revisões durante uma edição,
 mas não equivale a um snapshot atômico. Use um checkout estável, sem
 editores ou processos que alterem as fontes. A proteção por ACL no
